@@ -1,6 +1,7 @@
 """Parowanie Bluetooth – dodawanie wykrytych urządzeń jednym kliknięciem (jak w telefonie)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from pathlib import Path
@@ -80,6 +81,11 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_result: dict[str, Any] = {}
         self.store = Store(hass, 1, f"{DOMAIN}_nazwy")
         self.aliases: dict[str, str] = {}
+        # prawdziwe nazwy odczytane z urządzeń (GATT "Device Name" 0x2A00)
+        self.gatt_store = Store(hass, 1, f"{DOMAIN}_gatt")
+        self.gatt_names: dict[str, str] = {}
+        self._gatt_tried: dict[str, float] = {}
+        self._gatt_task = None
 
     @property
     def pairing(self) -> bool:
@@ -103,6 +109,46 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.pairing_until = None
         self.update_interval = timedelta(seconds=SCAN_INTERVAL)
         await self.async_request_refresh()
+
+    def _gatt_candidate(self, nearby: list[dict[str, Any]]) -> str | None:
+        """Najbliższe urządzenie bez nazwy, którego jeszcze nie pytaliśmy."""
+        now_m = time.monotonic()
+        for d in nearby:
+            a = d["address"].upper()
+            if d["alias"] or d["original"] or a in self.gatt_names or not d["connectable"]:
+                continue
+            if a == "00:00:00:00:00:00" or (d["rssi"] or -200) < -90 or d["age"] > 30:
+                continue
+            if now_m - self._gatt_tried.get(a, -1e9) < 1800:
+                continue
+            return a
+        return None
+
+    async def _read_gatt_name(self, address: str) -> None:
+        """Łączy się na chwilę i czyta nazwę, którą urządzenie samo o sobie podaje."""
+        from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+        self._gatt_tried[address] = time.monotonic()
+        dev = bluetooth.async_ble_device_from_address(self.hass, address, connectable=True)
+        if dev is None:
+            return
+        client = None
+        try:
+            async with asyncio.timeout(25):
+                client = await establish_connection(BleakClientWithServiceCache, dev, address, max_attempts=1)
+                raw = await client.read_gatt_char("00002a00-0000-1000-8000-00805f9b34fb")
+            name = bytes(raw).decode("utf-8", "ignore").strip("\x00 \t\r\n")
+            if name and name.replace(":", "").upper() != address.replace(":", ""):
+                self.gatt_names[address] = name
+                await self.gatt_store.async_save(self.gatt_names)
+                _LOGGER.debug("Nazwa %s = %s", address, name)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Nie udało się odczytać nazwy %s: %s", address, err)
+        finally:
+            if client is not None:
+                try:
+                    await client.disconnect()
+                except Exception:  # noqa: BLE001
+                    pass
 
     async def _integration_name(self, domain: str) -> str:
         if domain not in self._names:
@@ -144,12 +190,19 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     manu = MANUFACTURERS.get(mid, f"0x{mid:04X}")
                 alias = self.aliases.get(info.address.upper())
                 kind = _kind(info)
-                nearby.append({"name": alias or nm or kind, "original": nm, "kind": kind, "alias": bool(alias), "address": info.address, "rssi": info.rssi,
+                gname = self.gatt_names.get(info.address.upper(), "")
+                nearby.append({"name": alias or nm or gname or kind, "real": nm or gname, "original": nm, "kind": kind, "alias": bool(alias), "address": info.address, "rssi": info.rssi,
                                "age": max(0, int(now_m - info.time)), "manufacturer": manu,
                                "source": info.source, "connectable": info.connectable})
         except Exception:  # noqa: BLE001
             pass
         nearby.sort(key=lambda d: -(d["rssi"] or -200))
+        # w tle po kolei pytamy urządzenia bez nazwy o ich prawdziwą nazwę
+        if not self.pairing and (self._gatt_task is None or self._gatt_task.done()):
+            cand = self._gatt_candidate(nearby)
+            if cand:
+                self._gatt_task = self.hass.async_create_background_task(
+                    self._read_gatt_name(cand), f"{DOMAIN}_gatt_{cand}")
         # tryb parowania (jak "permit join" w Zigbee): wszystko nowe dodaje się samo
         if self.pairing_until is not None:
             if self.pairing:
@@ -223,6 +276,7 @@ async def async_add_flow(hass: HomeAssistant, flow_id: str, name: str = "") -> s
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = ParowanieCoordinator(hass)
     coordinator.aliases = (await coordinator.store.async_load()) or {}
+    coordinator.gatt_names = (await coordinator.gatt_store.async_load()) or {}
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

@@ -97,7 +97,7 @@ class BtParowaniePanel extends HTMLElement {
       const nb = byMac[mac.toUpperCase()];
       return { id: d.id, name: d.name_by_user || d.name || mac, model: [d.manufacturer, d.model].filter(Boolean).join(" · "), mac, nb, dis: !!d.disabled_by };
     }).filter(r => !q || (r.name + r.model + r.mac).toLowerCase().includes(q));
-    const nearRows = near.filter(n => !q || ((n.name || "") + (n.kind || "") + n.address + (n.manufacturer || "")).toLowerCase().includes(q));
+    const nearRows = near.filter(n => !q || ((n.name || "") + (n.real || "") + (n.kind || "") + n.address + (n.manufacturer || "")).toLowerCase().includes(q));
     const tabs = [["dev", "Urządzenia", devRows.length], ["found", "Wykryte", found.length], ["near", "W pobliżu", near.length]];
     const mmss = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
 
@@ -117,7 +117,7 @@ class BtParowaniePanel extends HTMLElement {
       const known = new Set(this._devs.flatMap(d => (d.connections || []).filter(c => c[0] === "bluetooth").map(c => String(c[1]).toUpperCase())));
       body = nearRows.length ? `<div class="card"><table><tr><th>Nazwa</th><th class="hide-s">Producent</th><th class="hide-s">Adres</th><th>Sygnał</th><th class="hide-s">Widziane</th><th></th></tr>
         ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || n.kind || "Urządzenie Bluetooth")} <button class="ren" title="Zmień nazwę" data-ren="${n.address}" data-cur="${this._esc(n.alias ? n.name : "")}">✏️</button></div>
-        <div class="sub">${n.alias || n.original ? this._esc(n.kind) : (n.connectable ? "" : "tylko rozgłaszanie")}</div></td>
+        <div class="sub">${this._esc([n.alias && n.real ? n.real : "", n.name !== n.kind ? n.kind : "", n.connectable ? "" : "tylko rozgłaszanie"].filter(Boolean).join(" · "))}</div></td>
         <td class="sub hide-s">${this._esc(n.manufacturer || "—")}</td><td class="mono hide-s">${this._esc(n.address)}</td><td>${this._sig(n.rssi)}</td><td class="sub hide-s">${this._ago(n.age)}</td>
         <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : (on && cel && cel === (n.name || n.address) ? `<span class="pill bt">Szukam… ${mmss}</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}" ${on ? "disabled" : ""}>＋ Dodaj</button>`)}</td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:bluetooth"></ha-icon>Nic nie słychać w pobliżu.</div>`;
@@ -160,4 +160,4 @@ class BtParowaniePanel extends HTMLElement {
     inp.oninput = () => { this._q = inp.value; clearTimeout(this._qt); this._qt = setTimeout(() => { this._render(); const i2 = this.shadowRoot.getElementById("q"); i2.focus(); i2.setSelectionRange(i2.value.length, i2.value.length); }, 250); };
   }
 }
-customElements.define("bt-parowanie-panel", BtParowaniePanel);
+if (!customElements.get("bt-parowanie-panel")) customElements.define("bt-parowanie-panel", BtParowaniePanel);
