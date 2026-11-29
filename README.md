@@ -1,3 +1,5 @@
+<img src="images/icon.png" width="96" align="right" alt="ikona">
+
 # 🔵 Parowanie Bluetooth – dodawanie urządzeń jednym kliknięciem
 
 > ⚠️ **Wersja BETA** – działa, ale jest wciąż rozwijana. Mogą zdarzać się błędy, a wygląd i opcje mogą się zmieniać.
