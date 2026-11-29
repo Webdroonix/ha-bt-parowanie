@@ -33,7 +33,10 @@ class TrybParowania(CoordinatorEntity, SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"pozostalo_s": self.coordinator.remaining, "dodane": list(self.coordinator.added)}
+        r = self.coordinator.last_result or {}
+        return {"pozostalo_s": self.coordinator.remaining, "dodane": list(self.coordinator.added),
+                "cel": self.coordinator.target, "wynik": r.get("wiadomosc"), "wynik_nazwa": r.get("nazwa"),
+                "wynik_ok": r.get("ok"), "wynik_czas": r.get("czas")}
 
     async def async_turn_on(self, **kwargs) -> None:
         await self.coordinator.start_pairing()

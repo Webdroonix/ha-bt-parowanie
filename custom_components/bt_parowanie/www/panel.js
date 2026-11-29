@@ -39,6 +39,9 @@ tr:last-child td{border-bottom:0}tr:hover td{background:rgba(127,127,127,.06)}
 .empty ha-icon{--mdc-icon-size:46px;opacity:.5;display:block;margin:0 auto 8px}
 .banner{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;margin-bottom:12px;background:rgba(33,150,243,.14);border:1px solid rgba(33,150,243,.4)}
 .banner img{width:54px;height:54px}
+.banner.good{background:rgba(67,160,71,.15);border-color:rgba(67,160,71,.5)}.banner.warn{background:rgba(255,152,0,.13);border-color:rgba(255,152,0,.45)}
+.banner ha-icon{--mdc-icon-size:30px}.banner.good ha-icon{color:#66bb6a}.banner.warn ha-icon{color:#ffa726}
+.btn[disabled]{opacity:.45;cursor:default}
 @media (max-width:700px){.hide-s{display:none}.top h1{font-size:17px}.pair{padding:8px 12px}}
 `;
 
@@ -82,6 +85,11 @@ class BtParowaniePanel extends HTMLElement {
     const found = this._st("sensor.parowanie_wykryte")?.attributes?.urzadzenia || [];
     const near = this._st("sensor.parowanie_w_poblizu")?.attributes?.urzadzenia || [];
     const added = sw?.attributes?.dodane || [];
+    const cel = sw?.attributes?.cel || "";
+    const wynik = sw?.attributes?.wynik || "";
+    const wynikOk = !!sw?.attributes?.wynik_ok;
+    const wynikCzas = sw?.attributes?.wynik_czas || "";
+    const wynikSwiezy = wynikCzas && (Date.now() - Date.parse(wynikCzas) < 10 * 60 * 1000);
     const byMac = {}; near.forEach(n => byMac[n.address.toUpperCase()] = n);
     const q = this._q.toLowerCase();
     const devRows = this._devs.map(d => {
@@ -111,7 +119,7 @@ class BtParowaniePanel extends HTMLElement {
         ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || n.kind || "Urządzenie Bluetooth")} <button class="ren" title="Zmień nazwę" data-ren="${n.address}" data-cur="${this._esc(n.alias ? n.name : "")}">✏️</button></div>
         <div class="sub">${n.alias || n.original ? this._esc(n.kind) : (n.connectable ? "" : "tylko rozgłaszanie")}</div></td>
         <td class="sub hide-s">${this._esc(n.manufacturer || "—")}</td><td class="mono hide-s">${this._esc(n.address)}</td><td>${this._sig(n.rssi)}</td><td class="sub hide-s">${this._ago(n.age)}</td>
-        <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}">＋ Dodaj</button>`}</td></tr>`).join("")}</table></div>`
+        <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : (on && cel && cel === (n.name || n.address) ? `<span class="pill bt">Szukam… ${mmss}</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}" ${on ? "disabled" : ""}>＋ Dodaj</button>`)}</td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:bluetooth"></ha-icon>Nic nie słychać w pobliżu.</div>`;
     }
 
@@ -120,7 +128,8 @@ class BtParowaniePanel extends HTMLElement {
         <button class="pair ${on ? "on" : ""}" id="pair"><ha-icon icon="${on ? "mdi:bluetooth-audio" : "mdi:bluetooth-connect"}"></ha-icon>
         ${on ? `Parowanie <span class="t">${mmss}</span>` : "Sparuj urządzenie"}</button></div>
       <div class="wrap">
-        ${on ? `<div class="banner"><img src="/local/dom/radar.svg?v=2"><div><b>Tryb parowania włączony</b><div class="sub">Włącz nowe urządzenie i ustaw je w tryb parowania – doda się samo.${added.length ? ` ✅ Dodano: ${this._esc(added.join(", "))}` : ""}</div></div></div>` : ""}
+        ${on ? `<div class="banner"><img src="/local/dom/radar.svg?v=2"><div><b>${cel ? `Sprawdzam: ${this._esc(cel)} – ${mmss}` : `Tryb parowania włączony – ${mmss}`}</b><div class="sub">${cel ? "Jeśli Home Assistant obsługuje to urządzenie, doda się samo. Jeśli ma tryb parowania – włącz go teraz." : "Włącz nowe urządzenie i ustaw je w tryb parowania – doda się samo."}${added.length ? ` ✅ Dodano: ${this._esc(added.join(", "))}` : ""}</div></div></div>` : ""}
+        ${!on && wynik && wynikSwiezy && this._dismissed !== wynikCzas ? `<div class="banner ${wynikOk ? "good" : "warn"}"><ha-icon icon="${wynikOk ? "mdi:check-circle" : "mdi:information"}"></ha-icon><div style="flex:1"><b>${wynikOk ? "Gotowe!" : "Nie udało się dodać"}</b><div class="sub">${this._esc(wynik).replace(/\*\*/g, "")}</div></div><button class="btn sec" id="dism">OK</button></div>` : ""}
         <div class="stats">
           <div class="stat"><b>${this._devs.length}</b><span>Sparowane</span></div>
           <div class="stat"><b>${found.length}</b><span>Czeka na dodanie</span></div>
@@ -138,8 +147,9 @@ class BtParowaniePanel extends HTMLElement {
     sr.getElementById("pair").onclick = () => h.callService("switch", on ? "turn_off" : "turn_on", { entity_id: "switch.parowanie_tryb" });
     sr.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { this._tab = b.dataset.tab; this._render(); });
     sr.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { b.textContent = "Dodaję…"; h.callService("bt_parowanie", "dodaj", { flow_id: b.dataset.add }).then(() => setTimeout(() => this._loadDevices(), 2500)); });
+    const dm = sr.getElementById("dism"); if (dm) dm.onclick = () => { this._dismissed = wynikCzas; this._render(); };
     sr.querySelectorAll("[data-chk]").forEach(b => b.onclick = () => { b.textContent = "Szukam…"; b.disabled = true;
-      h.callService("bt_parowanie", "sprawdz", { address: b.dataset.chk, name: b.dataset.nm }); });
+      h.callService("bt_parowanie", "sprawdz", { address: b.dataset.chk, name: b.dataset.nm }); window.scrollTo({ top: 0, behavior: "smooth" }); });
     sr.querySelectorAll("[data-ren]").forEach(b => b.onclick = () => {
       const v = prompt("Nazwa urządzenia (puste = automatyczna):", b.dataset.cur || "");
       if (v !== null) h.callService("bt_parowanie", "nazwij", { address: b.dataset.ren, name: v });

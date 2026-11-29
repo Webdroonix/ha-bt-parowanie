@@ -77,6 +77,7 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.attempted: set[str] = set()
         self.added: list[str] = []
         self.target: str | None = None
+        self.last_result: dict[str, Any] = {}
         self.store = Store(hass, 1, f"{DOMAIN}_nazwy")
         self.aliases: dict[str, str] = {}
 
@@ -169,6 +170,8 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                            "(np. telefon, słuchawki, zegarek z szyfrowaniem) albo trzeba je najpierw ustawić w tryb parowania.")
                 else:
                     msg = "Nie znaleziono nowych urządzeń."
+                self.last_result = {"nazwa": self.target or "", "wiadomosc": msg, "ok": bool(self.added),
+                                    "czas": dt_util.utcnow().isoformat()}
                 self.target = None
                 persistent_notification.async_create(
                     self.hass, msg, title="🔵 Parowanie zakończone", notification_id=f"{DOMAIN}_koniec")
