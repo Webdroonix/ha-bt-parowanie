@@ -34,6 +34,7 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.pairing_until = None
         self.attempted: set[str] = set()
         self.added: list[str] = []
+        self.target: str | None = None
 
     @property
     def pairing(self) -> bool:
@@ -49,6 +50,7 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.pairing_until = dt_util.utcnow() + timedelta(seconds=seconds)
         self.attempted = set()
         self.added = []
+        self.target = None
         self.update_interval = timedelta(seconds=2)
         await self.async_request_refresh()
 
@@ -114,10 +116,16 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else:
                 self.pairing_until = None
                 self.update_interval = timedelta(seconds=SCAN_INTERVAL)
+                if self.added:
+                    msg = "Dodano: " + ", ".join(self.added)
+                elif self.target:
+                    msg = (f"Urządzenia **{self.target}** nie da się dodać – Home Assistant go nie obsługuje "
+                           "(np. telefon, słuchawki, zegarek z szyfrowaniem) albo trzeba je najpierw ustawić w tryb parowania.")
+                else:
+                    msg = "Nie znaleziono nowych urządzeń."
+                self.target = None
                 persistent_notification.async_create(
-                    self.hass,
-                    ("Dodano: " + ", ".join(self.added)) if self.added else "Nie znaleziono nowych urządzeń.",
-                    title="🔵 Parowanie zakończone", notification_id=f"{DOMAIN}_koniec")
+                    self.hass, msg, title="🔵 Parowanie zakończone", notification_id=f"{DOMAIN}_koniec")
         return {"found": found, "nearby": nearby[:80], "pairing": self.pairing,
                 "remaining": self.remaining, "added": list(self.added)}
 
@@ -182,6 +190,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await _async_register_panel(hass)
     hass.services.async_register(DOMAIN, "dodaj", _dodaj, schema=vol.Schema({vol.Required("flow_id"): str}))
+    async def _sprawdz(call: ServiceCall) -> None:
+        addr = call.data["address"].upper()
+        coordinator.target = call.data.get("name") or addr
+        try:
+            bluetooth.async_rediscover_address(hass, addr)
+        except Exception:  # noqa: BLE001
+            pass
+        await coordinator.start_pairing(40)
+        coordinator.target = call.data.get("name") or addr
+
+    hass.services.async_register(DOMAIN, "sprawdz", _sprawdz,
+        schema=vol.Schema({vol.Required("address"): str, vol.Optional("name"): str}))
     hass.services.async_register(DOMAIN, "ignoruj", _ignoruj, schema=vol.Schema({vol.Required("flow_id"): str}))
     return True
 
@@ -207,6 +227,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id, None)
         hass.services.async_remove(DOMAIN, "dodaj")
         hass.services.async_remove(DOMAIN, "ignoruj")
+        hass.services.async_remove(DOMAIN, "sprawdz")
         from homeassistant.components import frontend
         frontend.async_remove_panel(hass, "bluetooth-panel")
     return ok

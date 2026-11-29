@@ -10,3 +10,12 @@ ignoruj:
       required: true
       selector:
         text:
+sprawdz:
+  fields:
+    address:
+      required: true
+      selector:
+        text:
+    name:
+      selector:
+        text:
