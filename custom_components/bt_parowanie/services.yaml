@@ -1,0 +1,12 @@
+dodaj:
+  fields:
+    flow_id:
+      required: true
+      selector:
+        text:
+ignoruj:
+  fields:
+    flow_id:
+      required: true
+      selector:
+        text:
