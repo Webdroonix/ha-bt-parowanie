@@ -25,7 +25,7 @@ Po instalacji w menu bocznym pojawia się **Bluetooth**: przycisk **Sparuj urzą
 Po kliknięciu „Dodaj” integracja sama przechodzi przez kreator dodawania i pokazuje powiadomienie **„✅ … zostało dodane”**. Jeśli urządzenie wymaga danych, których nie da się zgadnąć (np. klucz szyfrowania, PIN), dostaniesz powiadomienie z linkiem, gdzie to dokończyć.
 
 ## Instalacja
-**HACS (repozytorium publiczne):** HACS → ⋮ → Własne repozytoria → wklej adres tego repo, kategoria *Integracja* → Pobierz → restart HA.
+**HACS (repozytorium publiczne):** HACS → ⋮ → Własne repozytoria → wklej `https://github.com/Webdroonix/ha-bt-parowanie`, kategoria *Integracja* → Pobierz → restart HA.
 **Ręcznie:** skopiuj `custom_components/bt_parowanie` do `/config/custom_components/` → restart HA.
 
 Potem: **Ustawienia → Urządzenia i usługi → Dodaj integrację → „Parowanie Bluetooth”**.
