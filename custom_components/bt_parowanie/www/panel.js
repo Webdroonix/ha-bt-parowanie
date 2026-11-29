@@ -34,6 +34,7 @@ tr:last-child td{border-bottom:0}tr:hover td{background:rgba(127,127,127,.06)}
 .pill.ok{background:rgba(67,160,71,.18);color:#66bb6a}.pill.off{background:rgba(229,57,53,.15);color:#ef5350}.pill.bt{background:rgba(33,150,243,.18);color:#64b5f6}
 .btn{border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;background:#1976d2;color:#fff}
 .btn.sec{background:var(--secondary-background-color);color:var(--primary-text-color)}
+.ren{background:none;border:0;cursor:pointer;font-size:13px;opacity:.55;padding:0 4px}.ren:hover{opacity:1}
 .empty{padding:34px;text-align:center;color:var(--secondary-text-color)}
 .empty ha-icon{--mdc-icon-size:46px;opacity:.5;display:block;margin:0 auto 8px}
 .banner{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;margin-bottom:12px;background:rgba(33,150,243,.14);border:1px solid rgba(33,150,243,.4)}
@@ -88,7 +89,7 @@ class BtParowaniePanel extends HTMLElement {
       const nb = byMac[mac.toUpperCase()];
       return { id: d.id, name: d.name_by_user || d.name || mac, model: [d.manufacturer, d.model].filter(Boolean).join(" · "), mac, nb, dis: !!d.disabled_by };
     }).filter(r => !q || (r.name + r.model + r.mac).toLowerCase().includes(q));
-    const nearRows = near.filter(n => !q || ((n.name || "") + n.address + (n.manufacturer || "")).toLowerCase().includes(q));
+    const nearRows = near.filter(n => !q || ((n.name || "") + (n.kind || "") + n.address + (n.manufacturer || "")).toLowerCase().includes(q));
     const tabs = [["dev", "Urządzenia", devRows.length], ["found", "Wykryte", found.length], ["near", "W pobliżu", near.length]];
     const mmss = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
 
@@ -107,7 +108,8 @@ class BtParowaniePanel extends HTMLElement {
     } else {
       const known = new Set(this._devs.flatMap(d => (d.connections || []).filter(c => c[0] === "bluetooth").map(c => String(c[1]).toUpperCase())));
       body = nearRows.length ? `<div class="card"><table><tr><th>Nazwa</th><th class="hide-s">Producent</th><th class="hide-s">Adres</th><th>Sygnał</th><th class="hide-s">Widziane</th><th></th></tr>
-        ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || "(bez nazwy)")}</div>${n.connectable ? "" : `<div class="sub">tylko rozgłaszanie</div>`}</td>
+        ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || n.kind || "Urządzenie Bluetooth")} <button class="ren" title="Zmień nazwę" data-ren="${n.address}" data-cur="${this._esc(n.alias ? n.name : "")}">✏️</button></div>
+        <div class="sub">${n.alias || n.original ? this._esc(n.kind) : (n.connectable ? "" : "tylko rozgłaszanie")}</div></td>
         <td class="sub hide-s">${this._esc(n.manufacturer || "—")}</td><td class="mono hide-s">${this._esc(n.address)}</td><td>${this._sig(n.rssi)}</td><td class="sub hide-s">${this._ago(n.age)}</td>
         <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}">＋ Dodaj</button>`}</td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:bluetooth"></ha-icon>Nic nie słychać w pobliżu.</div>`;
@@ -138,6 +140,10 @@ class BtParowaniePanel extends HTMLElement {
     sr.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { b.textContent = "Dodaję…"; h.callService("bt_parowanie", "dodaj", { flow_id: b.dataset.add }).then(() => setTimeout(() => this._loadDevices(), 2500)); });
     sr.querySelectorAll("[data-chk]").forEach(b => b.onclick = () => { b.textContent = "Szukam…"; b.disabled = true;
       h.callService("bt_parowanie", "sprawdz", { address: b.dataset.chk, name: b.dataset.nm }); });
+    sr.querySelectorAll("[data-ren]").forEach(b => b.onclick = () => {
+      const v = prompt("Nazwa urządzenia (puste = automatyczna):", b.dataset.cur || "");
+      if (v !== null) h.callService("bt_parowanie", "nazwij", { address: b.dataset.ren, name: v });
+    });
     sr.querySelectorAll("[data-ign]").forEach(b => b.onclick = () => h.callService("bt_parowanie", "ignoruj", { flow_id: b.dataset.ign }));
     sr.querySelectorAll("[data-open]").forEach(b => b.onclick = () => this._nav(`/config/devices/device/${b.dataset.open}`));
     const inp = sr.getElementById("q");

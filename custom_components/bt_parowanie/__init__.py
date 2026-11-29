@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
@@ -23,6 +24,47 @@ from .const import DISCOVERY_SOURCES, DOMAIN, MANUFACTURERS, SCAN_INTERVAL
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 PAIRING_SECONDS = 120
+
+
+APPLE_TYPES = {0x02: "iBeacon", 0x05: "iPhone / Mac (AirDrop)", 0x07: "Słuchawki AirPods / Beats",
+               0x09: "Apple TV / AirPlay", 0x0A: "iPhone / iPad (AirPlay)", 0x0C: "iPhone / iPad / Mac (Apple)",
+               0x0F: "iPhone (Apple)", 0x10: "iPhone / iPad / Mac / Watch (Apple)", 0x12: "AirTag / Znajdź (Apple)",
+               0x13: "Apple Watch"}
+UUID_KINDS = {"fe95": "Urządzenie Xiaomi (MiBeacon)", "fe2c": "Telefon Android / urządzenie Google", "fef3": "Telefon Android (Google)",
+              "fd6f": "Telefon (powiadomienia o narażeniu)", "feed": "Lokalizator Tile", "fe9f": "Urządzenie Google",
+              "fcd2": "Czujnik BTHome", "181a": "Czujnik temperatury", "180d": "Pulsometr / opaska sportowa",
+              "fe07": "Głośnik / urządzenie Sonos", "fd5a": "Urządzenie Samsung (SmartThings)", "fd69": "Galaxy Buds / Samsung"}
+
+
+def _kind(info) -> str:
+    md = info.manufacturer_data or {}
+    if 0x004C in md:
+        raw = md[0x004C]
+        return APPLE_TYPES.get(raw[0] if raw else -1, "Urządzenie Apple")
+    for u in info.service_uuids or []:
+        k = UUID_KINDS.get(u[4:8].lower())
+        if k:
+            return k
+    if 0x0006 in md:
+        return "Komputer z Windows (Microsoft)"
+    if 0x0075 in md:
+        return "Urządzenie Samsung (telefon / zegarek / TV)"
+    if 0x00E0 in md:
+        return "Telefon Android / urządzenie Google"
+    if 0x0157 in md:
+        return "Opaska Mi Band / Amazfit"
+    if 0x038F in md or 0x0310 in md:
+        return "Urządzenie Xiaomi"
+    if 0x0171 in md:
+        return "Urządzenie Amazon (Echo / Fire TV)"
+    if 0x0087 in md:
+        return "Zegarek Garmin"
+    if 0x027D in md:
+        return "Urządzenie Huawei"
+    if md:
+        mid = next(iter(md))
+        return f"{MANUFACTURERS.get(mid, 'Nieznany producent')} – urządzenie Bluetooth"
+    return "Nieznane urządzenie Bluetooth"
 
 
 class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -35,6 +77,8 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.attempted: set[str] = set()
         self.added: list[str] = []
         self.target: str | None = None
+        self.store = Store(hass, 1, f"{DOMAIN}_nazwy")
+        self.aliases: dict[str, str] = {}
 
     @property
     def pairing(self) -> bool:
@@ -97,7 +141,9 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if info.manufacturer_data:
                     mid = next(iter(info.manufacturer_data))
                     manu = MANUFACTURERS.get(mid, f"0x{mid:04X}")
-                nearby.append({"name": nm, "address": info.address, "rssi": info.rssi,
+                alias = self.aliases.get(info.address.upper())
+                kind = _kind(info)
+                nearby.append({"name": alias or nm or kind, "original": nm, "kind": kind, "alias": bool(alias), "address": info.address, "rssi": info.rssi,
                                "age": max(0, int(now_m - info.time)), "manufacturer": manu,
                                "source": info.source, "connectable": info.connectable})
         except Exception:  # noqa: BLE001
@@ -173,6 +219,7 @@ async def async_add_flow(hass: HomeAssistant, flow_id: str, name: str = "") -> s
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = ParowanieCoordinator(hass)
+    coordinator.aliases = (await coordinator.store.async_load()) or {}
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -200,6 +247,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.start_pairing(40)
         coordinator.target = call.data.get("name") or addr
 
+    async def _nazwij(call: ServiceCall) -> None:
+        addr = call.data["address"].upper()
+        name = (call.data.get("name") or "").strip()
+        if name:
+            coordinator.aliases[addr] = name
+        else:
+            coordinator.aliases.pop(addr, None)
+        await coordinator.store.async_save(coordinator.aliases)
+        await coordinator.async_request_refresh()
+
+    hass.services.async_register(DOMAIN, "nazwij", _nazwij,
+        schema=vol.Schema({vol.Required("address"): str, vol.Optional("name", default=""): str}))
     hass.services.async_register(DOMAIN, "sprawdz", _sprawdz,
         schema=vol.Schema({vol.Required("address"): str, vol.Optional("name"): str}))
     hass.services.async_register(DOMAIN, "ignoruj", _ignoruj, schema=vol.Schema({vol.Required("flow_id"): str}))
@@ -228,6 +287,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.services.async_remove(DOMAIN, "dodaj")
         hass.services.async_remove(DOMAIN, "ignoruj")
         hass.services.async_remove(DOMAIN, "sprawdz")
+        hass.services.async_remove(DOMAIN, "nazwij")
         from homeassistant.components import frontend
         frontend.async_remove_panel(hass, "bluetooth-panel")
     return ok

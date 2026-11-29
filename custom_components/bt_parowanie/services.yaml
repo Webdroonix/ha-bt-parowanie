@@ -19,3 +19,12 @@ sprawdz:
     name:
       selector:
         text:
+nazwij:
+  fields:
+    address:
+      required: true
+      selector:
+        text:
+    name:
+      selector:
+        text:
