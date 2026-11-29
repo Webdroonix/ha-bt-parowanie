@@ -1,6 +1,8 @@
 {
-  "name": "Parowanie Bluetooth – proste dodawanie urządzeń",
+  "name": "Parowanie Bluetooth (beta)",
   "homeassistant": "2025.1.0",
   "render_readme": true,
-  "country": ["PL"]
+  "country": [
+    "PL"
+  ]
 }

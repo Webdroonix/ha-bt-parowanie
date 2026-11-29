@@ -111,7 +111,7 @@ class BtParowaniePanel extends HTMLElement {
     } else if (this._tab === "found") {
       body = found.length ? `<div class="card"><table><tr><th>Urządzenie</th><th class="hide-s">Integracja</th><th>Połączenie</th><th></th></tr>
         ${found.map(f => `<tr><td class="nm">${this._esc(f.name)}</td><td class="sub hide-s">${this._esc(f.integration)}</td><td><span class="pill bt">${this._esc(f.type)}</span></td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn" data-add="${f.flow_id}">＋ Dodaj</button> <button class="btn sec" data-ign="${f.flow_id}">Pomiń</button></td></tr>`).join("")}</table></div>`
+        <td style="text-align:right;white-space:nowrap"><button class="btn" data-add="${f.flow_id}">+ Dodaj</button> <button class="btn sec" data-ign="${f.flow_id}">Pomiń</button></td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:radar"></ha-icon>Nic nie czeka na dodanie.<br>Włącz <b>Sparuj urządzenie</b> i ustaw nowy sprzęt w tryb parowania.</div>`;
     } else {
       const known = new Set(this._devs.flatMap(d => (d.connections || []).filter(c => c[0] === "bluetooth").map(c => String(c[1]).toUpperCase())));
@@ -119,7 +119,7 @@ class BtParowaniePanel extends HTMLElement {
         ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || n.kind || "Urządzenie Bluetooth")} <button class="ren" title="Zmień nazwę" data-ren="${n.address}" data-cur="${this._esc(n.alias ? n.name : "")}">✏️</button></div>
         <div class="sub">${this._esc([n.alias && n.real ? n.real : "", n.name !== n.kind ? n.kind : "", n.connectable ? "" : "tylko rozgłaszanie"].filter(Boolean).join(" · "))}</div></td>
         <td class="sub hide-s">${this._esc(n.manufacturer || "—")}</td><td class="mono hide-s">${this._esc(n.address)}</td><td>${this._sig(n.rssi)}</td><td class="sub hide-s">${this._ago(n.age)}</td>
-        <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : (on && cel && cel === (n.name || n.address) ? `<span class="pill bt">Szukam… ${mmss}</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}" ${on ? "disabled" : ""}>＋ Dodaj</button>`)}</td></tr>`).join("")}</table></div>`
+        <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : (on && cel && cel === (n.name || n.address) ? `<span class="pill bt">Szukam… ${mmss}</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}" ${on ? "disabled" : ""}>+ Dodaj</button>`)}</td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:bluetooth"></ha-icon>Nic nie słychać w pobliżu.</div>`;
     }
 
@@ -128,7 +128,7 @@ class BtParowaniePanel extends HTMLElement {
         <button class="pair ${on ? "on" : ""}" id="pair"><ha-icon icon="${on ? "mdi:bluetooth-audio" : "mdi:bluetooth-connect"}"></ha-icon>
         ${on ? `Parowanie <span class="t">${mmss}</span>` : "Sparuj urządzenie"}</button></div>
       <div class="wrap">
-        ${on ? `<div class="banner"><img src="/local/dom/radar.svg?v=2"><div><b>${cel ? `Sprawdzam: ${this._esc(cel)} – ${mmss}` : `Tryb parowania włączony – ${mmss}`}</b><div class="sub">${cel ? "Jeśli Home Assistant obsługuje to urządzenie, doda się samo. Jeśli ma tryb parowania – włącz go teraz." : "Włącz nowe urządzenie i ustaw je w tryb parowania – doda się samo."}${added.length ? ` ✅ Dodano: ${this._esc(added.join(", "))}` : ""}</div></div></div>` : ""}
+        ${on ? `<div class="banner"><img src="/bt_parowanie_panel/radar.svg?v=2"><div><b>${cel ? `Sprawdzam: ${this._esc(cel)} – ${mmss}` : `Tryb parowania włączony – ${mmss}`}</b><div class="sub">${cel ? "Jeśli Home Assistant obsługuje to urządzenie, doda się samo. Jeśli ma tryb parowania – włącz go teraz." : "Włącz nowe urządzenie i ustaw je w tryb parowania – doda się samo."}${added.length ? ` ✅ Dodano: ${this._esc(added.join(", "))}` : ""}</div></div></div>` : ""}
         ${!on && wynik && wynikSwiezy && this._dismissed !== wynikCzas ? `<div class="banner ${wynikOk ? "good" : "warn"}"><ha-icon icon="${wynikOk ? "mdi:check-circle" : "mdi:information"}"></ha-icon><div style="flex:1"><b>${wynikOk ? "Gotowe!" : "Nie udało się dodać"}</b><div class="sub">${this._esc(wynik).replace(/\*\*/g, "")}</div></div><button class="btn sec" id="dism">OK</button></div>` : ""}
         <div class="stats">
           <div class="stat"><b>${this._devs.length}</b><span>Sparowane</span></div>

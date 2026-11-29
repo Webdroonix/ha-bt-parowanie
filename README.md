@@ -1,12 +1,24 @@
 # 🔵 Parowanie Bluetooth – dodawanie urządzeń jednym kliknięciem
 
+> ⚠️ **Wersja BETA** – działa, ale jest wciąż rozwijana. Mogą zdarzać się błędy, a wygląd i opcje mogą się zmieniać.
+> *BETA – works, but is still under active development.*
+
+![Panel Bluetooth – urządzenia w pobliżu](images/bt-w-poblizu.png)
+
+| Tryb parowania | Na telefonie |
+|---|---|
+| ![Tryb parowania](images/bt-parowanie.png) | ![Telefon](images/bt-telefon.png) |
+
+## 🛣 Plany (roadmap)
+- 📱 **Telefony** – dodawanie telefonu (Android / iPhone) jako urządzenia „kto jest w domu” po Bluetooth
+- 💻 **Laptopy** – wykrywanie i dodawanie laptopów (Windows / Mac)
+- 🔊 głośniki i soundbary – podpowiedzi, jak je podłączyć (Music Assistant / ESP32)
+
+
 *Bluetooth & Wi-Fi pairing for Home Assistant – add discovered devices with one tap, like on a phone. (English below)*
 
 Home Assistant sam wykrywa wiele urządzeń (czujniki Bluetooth, sprzęt Wi-Fi), ale żeby je dodać, trzeba wejść w **Ustawienia → Urządzenia i usługi → Wykryte** i przeklikać kreator. Ta integracja robi z tego **panel jak w telefonie**: lista znalezionych urządzeń i przycisk **„Dodaj”** – reszta dzieje się sama.
 
-<!-- Zrzuty ekranu: wrzuć pliki do folderu images/ i odkomentuj -->
-<!-- ![Panel parowania](images/panel.png) -->
-<!-- ![Znalezione urządzenie](images/znaleziono.png) -->
 
 ## Panel w menu bocznym (jak Zigbee2MQTT)
 Po instalacji w menu bocznym pojawia się **Bluetooth**: przycisk **Sparuj urządzenie** z odliczaniem, statystyki, zakładki **Urządzenia** (sparowane, z siłą sygnału i „ostatnio widziane”), **Wykryte** (Dodaj / Pomiń) i **W pobliżu** (wszystko, co słychać przez Bluetooth: producent, adres, sygnał), wyszukiwarka. Działa na telefonie i komputerze.
@@ -32,14 +44,14 @@ Potem: **Ustawienia → Urządzenia i usługi → Dodaj integrację → „Parow
 Wymaga działającego Bluetooth w HA (wbudowany adapter albo ESPHome Bluetooth Proxy).
 
 ## Przykładowy panel (Bubble Card + card-mod)
-Animowany radar: skopiuj `www/radar.svg` do `/config/www/`.
+Animowany radar jest wbudowany w integrację (`/bt_parowanie_panel/radar.svg`) – nic nie trzeba kopiować.
 ```yaml
 type: vertical-stack
 cards:
   - type: markdown
     content: >-
       {% set n = states('sensor.parowanie_wykryte') | int(0) %}
-      <img src="/local/radar.svg" width="90" align="left">
+      <img src="/bt_parowanie_panel/radar.svg" width="90" align="left">
       {% if n > 0 %}**Znaleziono {{ n }}** – stuknij „Dodaj” poniżej{% else %}**Szukam urządzeń…**
       Włącz urządzenie i ustaw tryb parowania.{% endif %}
   - type: conditional
