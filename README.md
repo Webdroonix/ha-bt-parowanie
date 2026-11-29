@@ -8,6 +8,9 @@ Home Assistant sam wykrywa wiele urządzeń (czujniki Bluetooth, sprzęt Wi-Fi),
 <!-- ![Panel parowania](images/panel.png) -->
 <!-- ![Znalezione urządzenie](images/znaleziono.png) -->
 
+## Panel w menu bocznym (jak Zigbee2MQTT)
+Po instalacji w menu bocznym pojawia się **Bluetooth**: przycisk **Sparuj urządzenie** z odliczaniem, statystyki, zakładki **Urządzenia** (sparowane, z siłą sygnału i „ostatnio widziane”), **Wykryte** (Dodaj / Pomiń) i **W pobliżu** (wszystko, co słychać przez Bluetooth: producent, adres, sygnał), wyszukiwarka. Działa na telefonie i komputerze.
+
 ## Co daje
 | Encja | Opis |
 |---|---|

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+import time
+from pathlib import Path
 from datetime import timedelta
 from homeassistant.util import dt as dt_util
 from typing import Any
@@ -16,7 +18,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
-from .const import DISCOVERY_SOURCES, DOMAIN, SCAN_INTERVAL
+from .const import DISCOVERY_SOURCES, DOMAIN, MANUFACTURERS, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
@@ -83,15 +85,22 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         found.sort(key=lambda d: (d["type"] != "Bluetooth", d["name"].lower()))
 
         nearby: list[dict[str, Any]] = []
+        now_m = time.monotonic()
         try:
             for info in bluetooth.async_discovered_service_info(self.hass, connectable=False):
-                if info.name and info.name.replace(":", "").replace("-", "") != info.address.replace(":", ""):
-                    nearby.append({"name": info.name, "address": info.address, "rssi": info.rssi})
+                nm = info.name or ""
+                if nm.replace(":", "").replace("-", "") == info.address.replace(":", ""):
+                    nm = ""
+                manu = ""
+                if info.manufacturer_data:
+                    mid = next(iter(info.manufacturer_data))
+                    manu = MANUFACTURERS.get(mid, f"0x{mid:04X}")
+                nearby.append({"name": nm, "address": info.address, "rssi": info.rssi,
+                               "age": max(0, int(now_m - info.time)), "manufacturer": manu,
+                               "source": info.source, "connectable": info.connectable})
         except Exception:  # noqa: BLE001
             pass
-        seen: dict[str, dict] = {}
-        for d in sorted(nearby, key=lambda d: -(d["rssi"] or -200)):
-            seen.setdefault(d["name"], d)
+        nearby.sort(key=lambda d: -(d["rssi"] or -200))
         # tryb parowania (jak "permit join" w Zigbee): wszystko nowe dodaje się samo
         if self.pairing_until is not None:
             if self.pairing:
@@ -109,7 +118,7 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass,
                     ("Dodano: " + ", ".join(self.added)) if self.added else "Nie znaleziono nowych urządzeń.",
                     title="🔵 Parowanie zakończone", notification_id=f"{DOMAIN}_koniec")
-        return {"found": found, "nearby": list(seen.values())[:25], "pairing": self.pairing,
+        return {"found": found, "nearby": nearby[:80], "pairing": self.pairing,
                 "remaining": self.remaining, "added": list(self.added)}
 
 
@@ -171,9 +180,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             pass
         await coordinator.async_request_refresh()
 
+    await _async_register_panel(hass)
     hass.services.async_register(DOMAIN, "dodaj", _dodaj, schema=vol.Schema({vol.Required("flow_id"): str}))
     hass.services.async_register(DOMAIN, "ignoruj", _ignoruj, schema=vol.Schema({vol.Required("flow_id"): str}))
     return True
+
+
+async def _async_register_panel(hass: HomeAssistant) -> None:
+    from homeassistant.components import panel_custom
+    from homeassistant.components.http import StaticPathConfig
+
+    if not hass.data.get(f"{DOMAIN}_static"):
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig("/bt_parowanie_panel", str(Path(__file__).parent / "www"), False)])
+        hass.data[f"{DOMAIN}_static"] = True
+    if "bluetooth-panel" not in hass.data.get("frontend_panels", {}):
+        await panel_custom.async_register_panel(
+            hass, webcomponent_name="bt-parowanie-panel", frontend_url_path="bluetooth-panel",
+            sidebar_title="Bluetooth", sidebar_icon="mdi:bluetooth",
+            module_url=f"/bt_parowanie_panel/panel.js?v={int(time.time())}", require_admin=False, config={})
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -182,4 +207,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id, None)
         hass.services.async_remove(DOMAIN, "dodaj")
         hass.services.async_remove(DOMAIN, "ignoruj")
+        from homeassistant.components import frontend
+        frontend.async_remove_panel(hass, "bluetooth-panel")
     return ok
