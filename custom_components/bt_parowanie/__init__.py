@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from homeassistant.util import dt as dt_util
 from typing import Any
 
 import voluptuous as vol
@@ -18,7 +19,8 @@ from homeassistant.loader import async_get_integration
 from .const import DISCOVERY_SOURCES, DOMAIN, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
+PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
+PAIRING_SECONDS = 120
 
 
 class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -27,6 +29,31 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant) -> None:
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=timedelta(seconds=SCAN_INTERVAL))
         self._names: dict[str, str] = {}
+        self.pairing_until = None
+        self.attempted: set[str] = set()
+        self.added: list[str] = []
+
+    @property
+    def pairing(self) -> bool:
+        return self.pairing_until is not None and dt_util.utcnow() < self.pairing_until
+
+    @property
+    def remaining(self) -> int:
+        if not self.pairing:
+            return 0
+        return max(0, int((self.pairing_until - dt_util.utcnow()).total_seconds()))
+
+    async def start_pairing(self, seconds: int = PAIRING_SECONDS) -> None:
+        self.pairing_until = dt_util.utcnow() + timedelta(seconds=seconds)
+        self.attempted = set()
+        self.added = []
+        self.update_interval = timedelta(seconds=2)
+        await self.async_request_refresh()
+
+    async def stop_pairing(self) -> None:
+        self.pairing_until = None
+        self.update_interval = timedelta(seconds=SCAN_INTERVAL)
+        await self.async_request_refresh()
 
     async def _integration_name(self, domain: str) -> str:
         if domain not in self._names:
@@ -65,7 +92,25 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         seen: dict[str, dict] = {}
         for d in sorted(nearby, key=lambda d: -(d["rssi"] or -200)):
             seen.setdefault(d["name"], d)
-        return {"found": found, "nearby": list(seen.values())[:25]}
+        # tryb parowania (jak "permit join" w Zigbee): wszystko nowe dodaje się samo
+        if self.pairing_until is not None:
+            if self.pairing:
+                for d in found:
+                    if d["flow_id"] in self.attempted:
+                        continue
+                    self.attempted.add(d["flow_id"])
+                    res = await async_add_flow(self.hass, d["flow_id"], d["name"])
+                    if res == "added":
+                        self.added.append(d["name"])
+            else:
+                self.pairing_until = None
+                self.update_interval = timedelta(seconds=SCAN_INTERVAL)
+                persistent_notification.async_create(
+                    self.hass,
+                    ("Dodano: " + ", ".join(self.added)) if self.added else "Nie znaleziono nowych urządzeń.",
+                    title="🔵 Parowanie zakończone", notification_id=f"{DOMAIN}_koniec")
+        return {"found": found, "nearby": list(seen.values())[:25], "pairing": self.pairing,
+                "remaining": self.remaining, "added": list(self.added)}
 
 
 async def async_add_flow(hass: HomeAssistant, flow_id: str, name: str = "") -> str:

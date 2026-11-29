@@ -11,6 +11,8 @@ Home Assistant sam wykrywa wiele urządzeń (czujniki Bluetooth, sprzęt Wi-Fi),
 ## Co daje
 | Encja | Opis |
 |---|---|
+| `switch.parowanie_tryb` | **Sparuj urządzenie** – jak „Permit join” w Zigbee: przez 2 minuty każde nowe urządzenie dodaje się samo (z odliczaniem) |
+| `sensor.parowanie_pozostalo` | Ile sekund parowania zostało |
 | `button.parowanie_slot_1` … `_8` | Przycisk „Dodaj” dla każdego wykrytego urządzenia (nazwa = nazwa urządzenia, niedostępny gdy pusty) |
 | `sensor.parowanie_wykryte` | Ile urządzeń czeka na dodanie (+ lista w atrybucie `urzadzenia`) |
 | `sensor.parowanie_w_poblizu` | Urządzenia Bluetooth słyszane w pobliżu (nazwa, adres, siła sygnału) |

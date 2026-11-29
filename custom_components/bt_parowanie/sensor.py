@@ -11,7 +11,7 @@ from .const import DOMAIN
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coord = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([Wykryte(coord, entry), WPoblizu(coord, entry)])
+    async_add_entities([Wykryte(coord, entry), WPoblizu(coord, entry), Pozostalo(coord, entry)])
 
 
 class Wykryte(CoordinatorEntity, SensorEntity):
@@ -50,3 +50,18 @@ class WPoblizu(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         return {"urzadzenia": (self.coordinator.data or {}).get("nearby", [])}
+
+
+class Pozostalo(CoordinatorEntity, SensorEntity):
+    _attr_icon = "mdi:timer-sand"
+    _attr_native_unit_of_measurement = "s"
+
+    def __init__(self, coordinator, entry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}_pozostalo"
+        self._attr_name = "Parowanie – pozostało"
+        self.entity_id = "sensor.parowanie_pozostalo"
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.remaining
