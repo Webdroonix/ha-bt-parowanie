@@ -2,6 +2,10 @@
 
 # 🔵 Parowanie Bluetooth – dodawanie urządzeń jednym kliknięciem
 
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz) [![Release](https://img.shields.io/github/v/release/Webdroonix/ha-bt-parowanie)](https://github.com/Webdroonix/ha-bt-parowanie/releases) [![Validate](https://github.com/Webdroonix/ha-bt-parowanie/actions/workflows/validate.yml/badge.svg)](https://github.com/Webdroonix/ha-bt-parowanie/actions/workflows/validate.yml) ![License](https://img.shields.io/github/license/Webdroonix/ha-bt-parowanie)
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Webdroonix&repository=ha-bt-parowanie&category=integration)
+
 > ⚠️ **Wersja BETA** – działa, ale jest wciąż rozwijana. Mogą zdarzać się błędy, a wygląd i opcje mogą się zmieniać.
 > *BETA – works, but is still under active development.*
 
