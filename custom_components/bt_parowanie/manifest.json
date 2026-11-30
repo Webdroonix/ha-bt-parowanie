@@ -15,8 +15,8 @@
   "documentation": "https://github.com/Webdroonix/ha-bt-parowanie",
   "integration_type": "service",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Webdroonix/ha-bt-parowanie/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.5.1",
-  "issue_tracker": "https://github.com/Webdroonix/ha-bt-parowanie/issues"
+  "version": "1.5.1"
 }
