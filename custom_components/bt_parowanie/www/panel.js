@@ -71,10 +71,10 @@ class BtParowaniePanel extends HTMLElement {
     if (rssi == null) return `<span class="sub">—</span>`;
     const n = rssi >= -60 ? 5 : rssi >= -70 ? 4 : rssi >= -80 ? 3 : rssi >= -90 ? 2 : 1;
     const c = n >= 4 ? "g" : n >= 3 ? "y" : "r";
-    return `<div style="display:flex;align-items:center;gap:8px"><div class="sig ${c}">${[1,2,3,4,5].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div><span class="sub">${rssi} dBm</span></div>`;
+    return `<div style="display:flex;align-items:center;gap:8px"><div class="sig ${c}">${[1,2,3,4,5].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div><span class="sub">${this._esc(rssi)} dBm</span></div>`;
   }
-  _ago(s) { if (s == null) return "—"; if (s < 10) return "teraz"; if (s < 60) return `${s} s temu`; if (s < 3600) return `${Math.floor(s/60)} min temu`; return `${Math.floor(s/3600)} godz. temu`; }
-  _esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+  _ago(s) { if (s == null || isNaN(s = Math.round(Number(s)))) return "—"; if (s < 10) return "teraz"; if (s < 60) return `${s} s temu`; if (s < 3600) return `${Math.floor(s/60)} min temu`; return `${Math.floor(s/3600)} godz. temu`; }
+  _esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   _nav(path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed")); }
 
   _render() {
@@ -106,20 +106,20 @@ class BtParowaniePanel extends HTMLElement {
       body = devRows.length ? `<div class="card"><table><tr><th>#</th><th>Urządzenie</th><th class="hide-s">Adres</th><th>Sygnał</th><th class="hide-s">Ostatnio</th><th></th></tr>
         ${devRows.map((r, i) => `<tr><td class="sub">${i + 1}</td><td><div class="nm">${this._esc(r.name)}</div><div class="sub">${this._esc(r.model || "Bluetooth")}</div></td>
         <td class="mono hide-s">${this._esc(r.mac)}</td><td>${r.nb ? this._sig(r.nb.rssi) : `<span class="pill off">poza zasięgiem</span>`}</td>
-        <td class="sub hide-s">${r.nb ? this._ago(r.nb.age) : "—"}</td><td><button class="btn sec" data-open="${r.id}">Otwórz</button></td></tr>`).join("")}</table></div>`
+        <td class="sub hide-s">${r.nb ? this._ago(r.nb.age) : "—"}</td><td><button class="btn sec" data-open="${this._esc(r.id)}">Otwórz</button></td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:bluetooth-off"></ha-icon>Brak sparowanych urządzeń Bluetooth.<br>Kliknij <b>Sparuj urządzenie</b> u góry.</div>`;
     } else if (this._tab === "found") {
       body = found.length ? `<div class="card"><table><tr><th>Urządzenie</th><th class="hide-s">Integracja</th><th>Połączenie</th><th></th></tr>
         ${found.map(f => `<tr><td class="nm">${this._esc(f.name)}</td><td class="sub hide-s">${this._esc(f.integration)}</td><td><span class="pill bt">${this._esc(f.type)}</span></td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn" data-add="${f.flow_id}">+ Dodaj</button> <button class="btn sec" data-ign="${f.flow_id}">Pomiń</button></td></tr>`).join("")}</table></div>`
+        <td style="text-align:right;white-space:nowrap"><button class="btn" data-add="${this._esc(f.flow_id)}">+ Dodaj</button> <button class="btn sec" data-ign="${this._esc(f.flow_id)}">Pomiń</button></td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:radar"></ha-icon>Nic nie czeka na dodanie.<br>Włącz <b>Sparuj urządzenie</b> i ustaw nowy sprzęt w tryb parowania.</div>`;
     } else {
       const known = new Set(this._devs.flatMap(d => (d.connections || []).filter(c => c[0] === "bluetooth").map(c => String(c[1]).toUpperCase())));
       body = nearRows.length ? `<div class="card"><table><tr><th>Nazwa</th><th class="hide-s">Producent</th><th class="hide-s">Adres</th><th>Sygnał</th><th class="hide-s">Widziane</th><th></th></tr>
-        ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || n.kind || "Urządzenie Bluetooth")} <button class="ren" title="Zmień nazwę" data-ren="${n.address}" data-cur="${this._esc(n.alias ? n.name : "")}">✏️</button></div>
+        ${nearRows.map(n => `<tr><td><div class="nm">${this._esc(n.name || n.kind || "Urządzenie Bluetooth")} <button class="ren" title="Zmień nazwę" data-ren="${this._esc(n.address)}" data-cur="${this._esc(n.alias ? n.name : "")}">✏️</button></div>
         <div class="sub">${this._esc([n.alias && n.real ? n.real : "", n.name !== n.kind ? n.kind : "", n.connectable ? "" : "tylko rozgłaszanie"].filter(Boolean).join(" · "))}</div></td>
         <td class="sub hide-s">${this._esc(n.manufacturer || "—")}</td><td class="mono hide-s">${this._esc(n.address)}</td><td>${this._sig(n.rssi)}</td><td class="sub hide-s">${this._ago(n.age)}</td>
-        <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : (on && cel && cel === (n.name || n.address) ? `<span class="pill bt">Szukam… ${mmss}</span>` : `<button class="btn" data-chk="${n.address}" data-nm="${this._esc(n.name || n.address)}" ${on ? "disabled" : ""}>+ Dodaj</button>`)}</td></tr>`).join("")}</table></div>`
+        <td style="text-align:right">${known.has(n.address.toUpperCase()) ? `<span class="pill ok">w domu</span>` : (on && cel && cel === (n.name || n.address) ? `<span class="pill bt">Szukam… ${mmss}</span>` : `<button class="btn" data-chk="${this._esc(n.address)}" data-nm="${this._esc(n.name || n.address)}" ${on ? "disabled" : ""}>+ Dodaj</button>`)}</td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:bluetooth"></ha-icon>Nic nie słychać w pobliżu.</div>`;
     }
 
