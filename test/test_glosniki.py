@@ -10,7 +10,7 @@ modul("voluptuous", Required=lambda x: x, Optional=lambda x: x, In=lambda x: x, 
 for n in ("homeassistant", "homeassistant.helpers", "paczka"): modul(n).__path__ = []
 ws = modul("homeassistant.components.websocket_api", websocket_command=ident, require_admin=lambda f: f, async_response=lambda f: f, async_register_command=lambda *a: None)
 modul("homeassistant.components", websocket_api=ws); modul("homeassistant.core", HomeAssistant=object, callback=lambda f: f)
-modul("homeassistant.helpers.aiohttp_client", async_get_clientsession=None); modul("paczka.const", DOMAIN="bt_parowanie")
+modul("aiohttp"); modul("paczka.const", DOMAIN="bt_parowanie")
 modul("homeassistant.helpers.dispatcher", async_dispatcher_send=lambda *a: None)
 class Store:
     def __init__(self, *a): pass
