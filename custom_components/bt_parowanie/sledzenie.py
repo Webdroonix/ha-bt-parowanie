@@ -22,7 +22,8 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 SYGNAL_NOWE, SYGNAL_STAN = f"{DOMAIN}_sledz_nowe", f"{DOMAIN}_sledz_stan"
 CO_ILE_S = 60
-NIEOBECNY_PO = 4  # tyle braków odpowiedzi z rzędu, bo uśpiony telefon czasem milczy
+NIEOBECNY_PO = 4  # tyle braków odpowiedzi z rzędu...
+NIEOBECNY_PO_S = 20 * 60  # ...i tyle czasu od ostatniej: gdy głośnik Bluetooth gra, telefon potrafi milczeć kilkanaście minut
 JEST = {0, errno.ECONNREFUSED, errno.EACCES, errno.ECONNRESET}
 NIE_MA = {errno.EHOSTDOWN, errno.ETIMEDOUT}
 
@@ -86,7 +87,7 @@ class Sledzenie:
             self._braki[adres], self.stan[adres], self.widziany[adres] = 0, True, time.time()
         else:
             self._braki[adres] = self._braki.get(adres, 0) + 1
-            if self._braki[adres] >= NIEOBECNY_PO:
+            if self._braki[adres] >= NIEOBECNY_PO and time.time() - self.widziany.get(adres, 0) >= NIEOBECNY_PO_S:
                 self.stan[adres] = False
 
     async def petla(self, zajety) -> None:

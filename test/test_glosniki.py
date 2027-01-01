@@ -67,7 +67,9 @@ async def main():
         except g.BladAudio: pass
     assert not x.zajety()
     await x.sledz(T); s = x.sledzenie; w = [d for d in await x.lista() if d["adres"] == T][0]; assert w["sledzone"] and w["w_domu"] is None and w["typ"] == "phone"
-    s.zapisz(T, True); assert s.stan[T]; [s.zapisz(T, False) for _ in range(3)]; s.zapisz(T, None); assert s.stan[T]; s.zapisz(T, False); assert s.stan[T] is False
+    s.zapisz(T, True); assert s.stan[T]; [s.zapisz(T, False) for _ in range(3)]; s.zapisz(T, None); assert s.stan[T]; s.zapisz(T, False); assert s.stan[T]  # 4 braki, ale widziany przed chwilą
+    s.widziany[T] -= 1201; s.zapisz(T, False); assert s.stan[T] is False
+    s.zapisz(T, True); s.widziany[T] -= 1201; s.zapisz(T, False); assert s.stan[T]  # dawno, ale pierwszy brak
     s.zapisz(T, True); assert s.stan[T]; x._widziane.clear(); x.urz.pop(T, None); assert [d["nazwa"] for d in await x.lista() if d["sledzone"]] == ["Tel"]
     await s.usun(T); assert T not in s.urz; s.zapisz(T, True); assert T not in s.stan
     try: await x.sledz("AA:BB:CC:00:00:09"); raise SystemExit("powinien być błąd")
