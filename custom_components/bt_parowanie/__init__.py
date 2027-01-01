@@ -223,7 +223,8 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     msg = "Dodano: " + ", ".join(self.added)
                 elif self.target:
                     msg = (f"Urządzenia **{self.target}** nie da się dodać – Home Assistant go nie obsługuje "
-                           "(np. telefon, słuchawki, zegarek z szyfrowaniem) albo trzeba je najpierw ustawić w tryb parowania.")
+                           "przez Bluetooth Low Energy. Głośnik, słuchawki, telefon lub telewizor dodasz w zakładce **Głośniki i inne**. "
+                           "Czujnik ustaw najpierw w tryb parowania.")
                 else:
                     msg = "Nie znaleziono nowych urządzeń."
                 self.last_result = {"nazwa": self.target or "", "wiadomosc": msg, "ok": bool(self.added),

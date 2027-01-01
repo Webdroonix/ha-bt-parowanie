@@ -42,7 +42,17 @@ Integracja sama paruje głośnik, łączy go i ustawia jako wyjście dodatku VLC
 - Głośnik zajęty przez HA może nie połączyć się z telefonem. Kliknij wtedy **Rozłącz**.
 - Głośniki wymagające kodu PIN nie są obsługiwane.
 - Zakładka dodawania jest tylko dla administratora.
-- **Telefony, komputery i telewizory** też widać na liście, z podpowiedzią, jak je dodać. Telefon najlepiej dodać przez aplikację Home Assistant.
+
+## 📱 Telefon w domu / poza domem (od 1.7)
+1. Na telefonie otwórz **Ustawienia → Bluetooth** i zostaw ten ekran włączony, bo tylko wtedy telefon widać.
+2. W panelu **Bluetooth → 🔊 Głośniki i inne** kliknij **Szukaj**, a przy telefonie **+ Śledź**.
+
+Powstaje `device_tracker`, który możesz przypisać do osoby. Integracja co minutę sprawdza, czy telefon odpowiada. Nic nie paruje, niczego z niego nie czyta i nie wymaga aplikacji. „Poza domem” pojawia się po ok. 4–5 minutach bez odpowiedzi. Tak samo działa to z komputerem.
+
+- Zasięg liczy się od serwera (ok. 10 m), więc w dużym domu telefon może wydawać się nieobecny.
+- Lokalizację, baterię i powiadomienia daje dopiero aplikacja Home Assistant.
+- Śledź tylko osoby, które o tym wiedzą i się zgadzają.
+- **Telewizor** dodaje się przez sieć. Przycisk prowadzi do integracji.
 
 ## Co daje
 | Encja | Opis |
@@ -108,6 +118,8 @@ Home Assistant discovers many devices on its own, but adding them means going to
 Entities: `button.parowanie_slot_1..8`, `sensor.parowanie_wykryte`, `sensor.parowanie_w_poblizu`; actions `bt_parowanie.dodaj` / `bt_parowanie.ignoruj`.
 Install via HACS custom repository (public repo) or copy `custom_components/bt_parowanie`, restart, then add the integration “Parowanie Bluetooth”.
 
-**Speakers and headphones (1.6+).** Install the official **VLC** add-on, put the speaker in pairing mode, then open *Bluetooth → 🔊 Głośniki i inne → Szukaj (search) → + Dodaj (add)*. The integration pairs and connects the speaker and routes the VLC add-on to it, so it plays music, radio and TTS through the VLC `media_player`. Needs Home Assistant OS and a Bluetooth adapter in the server (ESPHome proxies cannot carry audio). One speaker at a time, no PIN-code devices, admin only. Phones, computers and TVs are listed with a hint on how to add them instead. The panel is in Polish.
+**Speakers and headphones (1.6+).** Install the official **VLC** add-on, put the speaker in pairing mode, then open *Bluetooth → 🔊 Głośniki i inne → Szukaj (search) → + Dodaj (add)*. The integration pairs and connects the speaker and routes the VLC add-on to it, so it plays music, radio and TTS through the VLC `media_player`. Needs Home Assistant OS and a Bluetooth adapter in the server (ESPHome proxies cannot carry audio). One speaker at a time, no PIN-code devices, admin only. 
+
+**Phone presence (1.7+).** Open Bluetooth settings on the phone, press *Szukaj*, then *+ Śledź (track)*. You get a `device_tracker` (home/away) without pairing or installing anything; away is set after about 4–5 minutes without a reply. Track only people who know and agree. TVs are added over the network. The panel is in Polish.
 
 License: MIT

@@ -41,7 +41,7 @@ tr:last-child td{border-bottom:0}tr:hover td{background:rgba(127,127,127,.06)}
 .banner img{width:54px;height:54px}
 .banner.good{background:rgba(67,160,71,.15);border-color:rgba(67,160,71,.5)}.banner.warn{background:rgba(255,152,0,.13);border-color:rgba(255,152,0,.45)}
 .banner ha-icon{--mdc-icon-size:30px}.banner.good ha-icon{color:#66bb6a}.banner.warn ha-icon{color:#ffa726}
-.btn{white-space:nowrap}.akc{display:flex;gap:6px;justify-content:flex-end}@media (max-width:700px){.akc{flex-wrap:wrap}}
+.btn{white-space:nowrap}td.wsk{padding-top:0}tr:has(+ tr > .wsk) td{border-bottom:0}.akc{display:flex;gap:6px;justify-content:flex-end}@media (max-width:700px){.akc{flex-wrap:wrap}}
 .btn[disabled]{opacity:.45;cursor:default}
 @media (max-width:700px){.hide-s{display:none}.top h1{font-size:17px}.pair{padding:8px 12px}}
 `;
@@ -100,9 +100,9 @@ class BtParowaniePanel extends HTMLElement {
       <span class="sub" role="status">${co ? opis[co.akcja] : "Głośnik lub słuchawki włącz w trybie parowania i rozłącz z telefonem. Telefon widać, gdy ma otwarte ustawienia Bluetooth."}</span></div>
       ${this._auMsg ? `<div class="banner ${this._auMsg.ok ? "good" : "warn"}"><ha-icon icon="${this._auMsg.ok ? "mdi:check-circle" : "mdi:information"}"></ha-icon><div>${this._esc(this._auMsg.t)}</div></div>` : ""}
       ${w.length ? `<div class="card"><table><tr><th>Urządzenie</th><th class="hide-s">Adres</th><th class="hide-s">Sygnał</th><th>Stan</th><th></th></tr>
-      ${w.map(d => `<tr><td><div class="nm">${this._esc(d.nazwa)}</div><div class="sub">${this._esc(d.rodzaj)}${d.wskazowka ? " · " + this._esc(d.wskazowka) : ""}</div></td><td class="mono hide-s">${this._esc(d.adres)}</td><td class="hide-s">${this._sig(d.rssi)}</td>
+      ${w.map(d => `<tr><td><div class="nm">${this._esc(d.nazwa)}</div><div class="sub">${this._esc(d.rodzaj)}</div></td><td class="mono hide-s">${this._esc(d.adres)}</td><td class="hide-s">${this._sig(d.rssi)}</td>
       <td><span class="pill ${d.polaczone || d.w_domu ? "ok" : ""}">${d.sledzone ? (d.w_domu == null ? "sprawdzam…" : d.w_domu ? "w domu" : "poza domem") : d.wskazowka ? "widoczny" : d.polaczone ? "połączony" : d.sparowane ? "sparowany" : "nowy"}</span></td>
-      <td><div class="akc">${d.wskazowka ? (d.sledzone ? b("niesledz", "Nie śledź", d, "sec") : d.typ === "video-display" ? `<button class="btn" data-siec>Dodaj przez sieć</button>` : b("sledz", "+ Śledź", d)) : d.polaczone ? b("rozlacz", "Rozłącz", d, "sec") : b("polacz", d.sparowane ? "Połącz" : "+ Dodaj", d)} ${d.sparowane && !d.wskazowka ? b("usun", "Usuń", d, "sec") : ""}</div></td></tr>`).join("")}</table></div>`
+      <td><div class="akc">${d.wskazowka ? (d.sledzone ? b("niesledz", "Nie śledź", d, "sec") : d.typ === "video-display" ? `<button class="btn" data-siec>Dodaj przez sieć</button>` : b("sledz", "+ Śledź", d)) : d.polaczone ? b("rozlacz", "Rozłącz", d, "sec") : b("polacz", d.sparowane ? "Połącz" : "+ Dodaj", d)} ${d.sparowane && !d.wskazowka ? b("usun", "Usuń", d, "sec") : ""}</div></td></tr>${d.wskazowka && !d.sledzone ? `<tr><td colspan="5" class="sub wsk">${this._esc(d.wskazowka)}</td></tr>` : ""}`).join("")}</table></div>`
       : `<div class="card empty"><ha-icon icon="mdi:speaker-bluetooth"></ha-icon>${co ? opis[co.akcja] : "Nic tu jeszcze nie ma. Kliknij <b>Szukaj</b>."}</div>`}`;
   }
 
