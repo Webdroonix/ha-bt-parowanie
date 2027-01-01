@@ -41,6 +41,7 @@ tr:last-child td{border-bottom:0}tr:hover td{background:rgba(127,127,127,.06)}
 .banner img{width:54px;height:54px}
 .banner.good{background:rgba(67,160,71,.15);border-color:rgba(67,160,71,.5)}.banner.warn{background:rgba(255,152,0,.13);border-color:rgba(255,152,0,.45)}
 .banner ha-icon{--mdc-icon-size:30px}.banner.good ha-icon{color:#66bb6a}.banner.warn ha-icon{color:#ffa726}
+.btn{white-space:nowrap}.akc{display:flex;gap:6px;justify-content:flex-end}@media (max-width:700px){.akc{flex-wrap:wrap}}
 .btn[disabled]{opacity:.45;cursor:default}
 @media (max-width:700px){.hide-s{display:none}.top h1{font-size:17px}.pair{padding:8px 12px}}
 `;
@@ -77,6 +78,34 @@ class BtParowaniePanel extends HTMLElement {
   _esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   _nav(path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed")); }
 
+  async _audioWs(akcja, adres) {
+    if (this._auCo) return;
+    this._auCo = { akcja, adres }; if (akcja !== "lista") this._auMsg = null;
+    this._render();
+    try {
+      const r = await this._hass.callWS({ type: "bt_parowanie/audio", akcja, ...(adres ? { adres } : {}) });
+      this._au = r.urzadzenia;
+      if (r.tekst) this._auMsg = { ok: true, t: r.tekst };
+    } catch (e) {
+      this._auMsg = { ok: false, t: e?.code === "unauthorized" ? "Głośniki może dodawać tylko administrator." : e?.message || "Błąd połączenia z Home Assistantem." };
+    }
+    this._auCo = null; this._render();
+  }
+  _audio() {
+    const co = this._auCo, zajete = co ? "disabled" : "", L = this._au || [], q = this._q.toLowerCase();
+    const w = L.filter(d => !q || (d.nazwa + d.adres).toLowerCase().includes(q));
+    const opis = { lista: "Wczytuję…", szukaj: "Szukam (ok. 15 s)…", polacz: "Łączę (do minuty)…", rozlacz: "Rozłączam…", usun: "Usuwam…" };
+    const b = (a, t, d, kl = "") => `<button class="btn ${kl}" data-au="${a}" data-adr="${this._esc(d.adres)}" ${zajete}>${t}</button>`;
+    return `<div class="bar"><button class="btn" data-au="szukaj" ${zajete}>🔍 Szukaj</button>
+      <span class="sub" role="status">${co ? opis[co.akcja] : "Głośnik lub słuchawki włącz w trybie parowania i rozłącz z telefonem. Telefon widać, gdy ma otwarte ustawienia Bluetooth."}</span></div>
+      ${this._auMsg ? `<div class="banner ${this._auMsg.ok ? "good" : "warn"}"><ha-icon icon="${this._auMsg.ok ? "mdi:check-circle" : "mdi:information"}"></ha-icon><div>${this._esc(this._auMsg.t)}</div></div>` : ""}
+      ${w.length ? `<div class="card"><table><tr><th>Urządzenie</th><th class="hide-s">Adres</th><th class="hide-s">Sygnał</th><th>Stan</th><th></th></tr>
+      ${w.map(d => `<tr><td><div class="nm">${this._esc(d.nazwa)}</div><div class="sub">${this._esc(d.rodzaj)}${d.wskazowka ? " · " + this._esc(d.wskazowka) : ""}</div></td><td class="mono hide-s">${this._esc(d.adres)}</td><td class="hide-s">${this._sig(d.rssi)}</td>
+      <td><span class="pill ${d.polaczone ? "ok" : ""}">${d.wskazowka ? "widoczny" : d.polaczone ? "połączony" : d.sparowane ? "sparowany" : "nowy"}</span></td>
+      <td><div class="akc">${d.wskazowka ? "" : d.polaczone ? b("rozlacz", "Rozłącz", d, "sec") : b("polacz", d.sparowane ? "Połącz" : "+ Dodaj", d)} ${d.sparowane && !d.wskazowka ? b("usun", "Usuń", d, "sec") : ""}</div></td></tr>`).join("")}</table></div>`
+      : `<div class="card empty"><ha-icon icon="mdi:speaker-bluetooth"></ha-icon>${co ? opis[co.akcja] : "Nic tu jeszcze nie ma. Kliknij <b>Szukaj</b>."}</div>`}`;
+  }
+
   _render() {
     const h = this._hass; if (!h) return;
     const sw = this._st("switch.parowanie_tryb");
@@ -98,7 +127,7 @@ class BtParowaniePanel extends HTMLElement {
       return { id: d.id, name: d.name_by_user || d.name || mac, model: [d.manufacturer, d.model].filter(Boolean).join(" · "), mac, nb, dis: !!d.disabled_by };
     }).filter(r => !q || (r.name + r.model + r.mac).toLowerCase().includes(q));
     const nearRows = near.filter(n => !q || ((n.name || "") + (n.real || "") + (n.kind || "") + n.address + (n.manufacturer || "")).toLowerCase().includes(q));
-    const tabs = [["dev", "Urządzenia", devRows.length], ["found", "Wykryte", found.length], ["near", "W pobliżu", near.length]];
+    const tabs = [["dev", "Urządzenia", devRows.length], ["found", "Wykryte", found.length], ["near", "W pobliżu", near.length], ["audio", "🔊 Głośniki i inne", this._au ? this._au.length : "…"]];
     const mmss = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
 
     let body = "";
@@ -113,6 +142,8 @@ class BtParowaniePanel extends HTMLElement {
         ${found.map(f => `<tr><td class="nm">${this._esc(f.name)}</td><td class="sub hide-s">${this._esc(f.integration)}</td><td><span class="pill bt">${this._esc(f.type)}</span></td>
         <td style="text-align:right;white-space:nowrap"><button class="btn" data-add="${this._esc(f.flow_id)}">+ Dodaj</button> <button class="btn sec" data-ign="${this._esc(f.flow_id)}">Pomiń</button></td></tr>`).join("")}</table></div>`
         : `<div class="card empty"><ha-icon icon="mdi:radar"></ha-icon>Nic nie czeka na dodanie.<br>Włącz <b>Sparuj urządzenie</b> i ustaw nowy sprzęt w tryb parowania.</div>`;
+    } else if (this._tab === "audio") {
+      body = this._audio();
     } else {
       const known = new Set(this._devs.flatMap(d => (d.connections || []).filter(c => c[0] === "bluetooth").map(c => String(c[1]).toUpperCase())));
       body = nearRows.length ? `<div class="card"><table><tr><th>Nazwa</th><th class="hide-s">Producent</th><th class="hide-s">Adres</th><th>Sygnał</th><th class="hide-s">Widziane</th><th></th></tr>
@@ -144,8 +175,14 @@ class BtParowaniePanel extends HTMLElement {
     const menu = document.createElement("ha-menu-button"); menu.hass = h; menu.narrow = this._narrow;
     this.shadowRoot.getElementById("menu").appendChild(menu);
     const sr = this.shadowRoot;
+    const tb = sr.querySelector(".tabs"), ta = sr.querySelector(".tab.act");
+    if (tb && ta && ta.offsetLeft + ta.offsetWidth > tb.offsetLeft + tb.clientWidth) tb.scrollLeft = ta.offsetLeft;
     sr.getElementById("pair").onclick = () => h.callService("switch", on ? "turn_off" : "turn_on", { entity_id: "switch.parowanie_tryb" });
-    sr.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { this._tab = b.dataset.tab; this._render(); });
+    sr.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { this._tab = b.dataset.tab; this._render(); if (this._tab === "audio") this._audioWs("lista"); });
+    sr.querySelectorAll("[data-au]").forEach(b => b.onclick = () => {
+      if (b.dataset.au === "usun" && !confirm("Usunąć parowanie z tym głośnikiem?")) return;
+      this._audioWs(b.dataset.au, b.dataset.adr);
+    });
     sr.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { b.textContent = "Dodaję…"; h.callService("bt_parowanie", "dodaj", { flow_id: b.dataset.add }).then(() => setTimeout(() => this._loadDevices(), 2500)); });
     const dm = sr.getElementById("dism"); if (dm) dm.onclick = () => { this._dismissed = wynikCzas; this._render(); };
     sr.querySelectorAll("[data-chk]").forEach(b => b.onclick = () => { b.textContent = "Szukam…"; b.disabled = true;

@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
+from . import glosniki
 from .const import DISCOVERY_SOURCES, DOMAIN, MANUFACTURERS, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
@@ -203,11 +204,12 @@ class ParowanieCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if cand:
                 self._gatt_task = self.hass.async_create_background_task(
                     self._read_gatt_name(cand), f"{DOMAIN}_gatt_{cand}")
-        # tryb parowania (jak "permit join" w Zigbee): wszystko nowe dodaje się samo
+        # tryb parowania (jak "permit join" w Zigbee): nowe urządzenia Bluetooth dodają się same
+        # (sprzęt z sieci, np. telewizory, tylko przyciskiem „Dodaj”)
         if self.pairing_until is not None:
             if self.pairing:
                 for d in found:
-                    if d["flow_id"] in self.attempted:
+                    if d["flow_id"] in self.attempted or d["type"] != "Bluetooth":
                         continue
                     self.attempted.add(d["flow_id"])
                     res = await async_add_flow(self.hass, d["flow_id"], d["name"])
@@ -292,6 +294,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             pass
         await coordinator.async_request_refresh()
 
+    glosniki.async_setup(hass)
     await _async_register_panel(hass)
     hass.services.async_register(DOMAIN, "dodaj", _dodaj, schema=vol.Schema({vol.Required("flow_id"): str}))
     async def _sprawdz(call: ServiceCall) -> None:

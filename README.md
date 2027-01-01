@@ -18,7 +18,6 @@
 ## 🛣 Plany (roadmap)
 - 📱 **Telefony** – dodawanie telefonu (Android / iPhone) jako urządzenia „kto jest w domu” po Bluetooth
 - 💻 **Laptopy** – wykrywanie i dodawanie laptopów (Windows / Mac)
-- 🔊 głośniki i soundbary – podpowiedzi, jak je podłączyć (Music Assistant / ESP32)
 
 
 *Bluetooth & Wi-Fi pairing for Home Assistant – add discovered devices with one tap, like on a phone. (English below)*
@@ -29,10 +28,26 @@ Home Assistant sam wykrywa wiele urządzeń (czujniki Bluetooth, sprzęt Wi-Fi),
 ## Panel w menu bocznym (jak Zigbee2MQTT)
 Po instalacji w menu bocznym pojawia się **Bluetooth**: przycisk **Sparuj urządzenie** z odliczaniem, statystyki, zakładki **Urządzenia** (sparowane, z siłą sygnału i „ostatnio widziane”), **Wykryte** (Dodaj / Pomiń) i **W pobliżu** (wszystko, co słychać przez Bluetooth: producent, adres, sygnał), wyszukiwarka. Działa na telefonie i komputerze.
 
+## 🔊 Głośniki i słuchawki (od 1.6)
+![Głośniki](images/bt-glosniki.png)
+
+1. Zainstaluj oficjalny dodatek **VLC** (Ustawienia → Dodatki → Sklep). To on odtwarza dźwięk.
+2. Włącz głośnik w trybie parowania i rozłącz go z telefonem.
+3. Menu boczne → **Bluetooth** → **🔊 Głośniki i inne** → **Szukaj** → **+ Dodaj**.
+
+Integracja sama paruje głośnik, łączy go i ustawia jako wyjście dodatku VLC. W Home Assistancie gra na nim odtwarzacz `media_player` z integracji VLC: muzyka, radio i komunikaty TTS.
+
+- Działa na **Home Assistant OS** z adapterem Bluetooth w serwerze. ESPHome Bluetooth Proxy nie przenosi dźwięku.
+- Dodatek VLC gra na jednym głośniku naraz. Zmiana głośnika restartuje dodatek.
+- Głośnik zajęty przez HA może nie połączyć się z telefonem. Kliknij wtedy **Rozłącz**.
+- Głośniki wymagające kodu PIN nie są obsługiwane.
+- Zakładka dodawania jest tylko dla administratora.
+- **Telefony, komputery i telewizory** też widać na liście, z podpowiedzią, jak je dodać. Telefon najlepiej dodać przez aplikację Home Assistant.
+
 ## Co daje
 | Encja | Opis |
 |---|---|
-| `switch.parowanie_tryb` | **Sparuj urządzenie** – jak „Permit join” w Zigbee: przez 2 minuty każde nowe urządzenie dodaje się samo (z odliczaniem) |
+| `switch.parowanie_tryb` | **Sparuj urządzenie** – jak „Permit join” w Zigbee: przez 2 minuty każde nowe urządzenie Bluetooth dodaje się samo (z odliczaniem); sprzęt z sieci, np. telewizory, dodajesz przyciskiem |
 | `sensor.parowanie_pozostalo` | Ile sekund parowania zostało |
 | `button.parowanie_slot_1` … `_8` | Przycisk „Dodaj” dla każdego wykrytego urządzenia (nazwa = nazwa urządzenia, niedostępny gdy pusty) |
 | `sensor.parowanie_wykryte` | Ile urządzeń czeka na dodanie (+ lista w atrybucie `urzadzenia`) |
@@ -82,7 +97,7 @@ cards:
 Bez Bubble Card wystarczy zwykła karta **Encje** z przyciskami `button.parowanie_slot_*`.
 
 ## Ograniczenia
-- Słuchawki/głośniki Bluetooth do muzyki – HA ich nie obsługuje (to nie wina integracji).
+- Głośniki i słuchawki działają tylko w Home Assistant OS, przez dodatek VLC (patrz wyżej).
 - Zasięg Bluetooth ~10 m od serwera; dalej – ESP32 jako Bluetooth Proxy.
 
 ---
@@ -92,5 +107,7 @@ Home Assistant discovers many devices on its own, but adding them means going to
 
 Entities: `button.parowanie_slot_1..8`, `sensor.parowanie_wykryte`, `sensor.parowanie_w_poblizu`; actions `bt_parowanie.dodaj` / `bt_parowanie.ignoruj`.
 Install via HACS custom repository (public repo) or copy `custom_components/bt_parowanie`, restart, then add the integration “Parowanie Bluetooth”.
+
+**Speakers and headphones (1.6+).** Install the official **VLC** add-on, put the speaker in pairing mode, then open *Bluetooth → 🔊 Głośniki i inne → Szukaj (search) → + Dodaj (add)*. The integration pairs and connects the speaker and routes the VLC add-on to it, so it plays music, radio and TTS through the VLC `media_player`. Needs Home Assistant OS and a Bluetooth adapter in the server (ESPHome proxies cannot carry audio). One speaker at a time, no PIN-code devices, admin only. Phones, computers and TVs are listed with a hint on how to add them instead. The panel is in Polish.
 
 License: MIT
