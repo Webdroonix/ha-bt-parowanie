@@ -11,11 +11,11 @@ import os
 import time
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN
 
@@ -140,15 +140,17 @@ class Glosniki:
 
     # ------------------------------------------------------------ Supervisor
     async def _nadzorca(self, sciezka: str, dane: dict | None = None) -> dict[str, Any] | None:
-        token = os.environ.get("SUPERVISOR_TOKEN")
-        if not token:
+        # od HA 2027.1 gniazdo bez tokena, w starszych wersjach token
+        gniazdo, token = os.environ.get("SUPERVISOR_SOCKET"), os.environ.get("SUPERVISOR_TOKEN")
+        if not gniazdo and not token:
             return None
+        lacze = aiohttp.UnixConnector(path=gniazdo) if gniazdo else None
         try:
-            async with asyncio.timeout(60):
-                r = await async_get_clientsession(self.hass).request(
-                    "GET" if dane is None else "POST", f"http://supervisor{sciezka}",
-                    headers={"Authorization": f"Bearer {token}"}, json=dane)
+            async with aiohttp.ClientSession(connector=lacze, timeout=aiohttp.ClientTimeout(total=60)) as sesja, sesja.request(
+                "GET" if dane is None else "POST", ("http://localhost" if gniazdo else "http://supervisor") + sciezka,
+                headers={} if gniazdo else {"Authorization": f"Bearer {token}"}, json=dane) as r:
                 if r.status != 200:
+                    _LOGGER.debug("Supervisor %s: kod %s", sciezka, r.status)
                     return None
                 return (await r.json()).get("data") or {}
         except Exception as err:  # noqa: BLE001
