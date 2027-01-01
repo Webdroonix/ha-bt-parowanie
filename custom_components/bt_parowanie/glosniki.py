@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN
+from .sledzenie import Sledzenie
 
 _LOGGER = logging.getLogger(__name__)
 BLUEZ, ADAPTER, DEVICE = "org.bluez", "org.bluez.Adapter1", "org.bluez.Device1"
@@ -29,11 +30,11 @@ RODZAJE = {"audio-headset": "Głośnik / słuchawki", "audio-headphones": "Słuc
            "phone": "Telefon", "computer": "Komputer", "video-display": "Telewizor", "multimedia-player": "Odtwarzacz"}
 # czego nie ma sensu parować z serwerem, a jak to dodać inaczej
 WSKAZOWKI = {
-    "phone": "Zainstaluj aplikację Home Assistant na telefonie: doda się sam, z lokalizacją, baterią i powiadomieniami.",
-    "computer": "Na komputerze użyj programu HASS.Agent (Windows) albo aplikacji Home Assistant (Mac).",
-    "video-display": "Telewizor dodaj przez sieć: Ustawienia → Urządzenia i usługi.",
+    "phone": "Kliknij Śledź, a HA pokaże, czy telefon jest w domu. Lokalizację i baterię da aplikacja Home Assistant.",
+    "computer": "Kliknij Śledź, a HA pokaże, czy komputer jest w domu. Więcej da HASS.Agent (Windows) albo aplikacja Home Assistant (Mac).",
+    "video-display": "Telewizor dodaje się przez sieć: pilot, głośność i włączanie. Włącz go i kliknij Dodaj przez sieć.",
 }
-INNE = "Tego typu urządzeń nie da się dodać przez klasyczny Bluetooth."
+INNE = "Tego urządzenia nie da się sparować, ale można śledzić, czy jest w domu."
 
 
 class BladAudio(Exception):
@@ -66,8 +67,9 @@ def czy_audio(d: dict[str, Any]) -> bool:
 
 
 class Glosniki:
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, sledzenie: Sledzenie) -> None:
         self.hass = hass
+        self.sledzenie = sledzenie
         self._blokada = asyncio.Lock()
         self._widziane: dict[str, dict[str, Any]] = {}
 
@@ -184,13 +186,14 @@ class Glosniki:
     # ---------------------------------------------------------------- akcje
     def _wiersze(self, urz: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
         w = []
-        for a in {*self._widziane, *(a for a, d in urz.items() if czy_audio(d) and d.get("Paired"))}:
+        s = self.sledzenie
+        for a in {*self._widziane, *s.urz, *(a for a, d in urz.items() if czy_audio(d) and d.get("Paired"))}:
             d, v = urz.get(a, {}), self._widziane.get(a, {})
-            ikona, audio = ikona_urzadzenia(d) or v.get("ikona"), czy_audio(d) if d else v.get("audio", False)
-            w.append({"adres": a, "nazwa": d.get("Alias") or v.get("nazwa") or a, "rodzaj": RODZAJE.get(ikona, "Urządzenie audio" if audio else "Inne urządzenie"),
+            ikona, audio = ikona_urzadzenia(d) or v.get("ikona") or s.urz.get(a, {}).get("rodzaj"), czy_audio(d) if d else v.get("audio", False)
+            w.append({"adres": a, "nazwa": s.urz.get(a, {}).get("nazwa") or d.get("Alias") or v.get("nazwa") or a, "typ": ikona or "", "sledzone": a in s.urz, "w_domu": s.stan.get(a), "rodzaj": RODZAJE.get(ikona, "Urządzenie audio" if audio else "Inne urządzenie"),
                       "wskazowka": "" if audio else WSKAZOWKI.get(ikona, INNE),
                       "rssi": d.get("RSSI", v.get("rssi")), "sparowane": bool(d.get("Paired")), "polaczone": bool(d.get("Connected"))})
-        return sorted(w, key=lambda x: (bool(x["wskazowka"]), not x["polaczone"], not x["sparowane"], -(x["rssi"] or -200)))
+        return sorted(w, key=lambda x: (bool(x["wskazowka"]), not x["sledzone"], not x["polaczone"], not x["sparowane"], -(x["rssi"] or -200)))
 
     async def lista(self) -> list[dict[str, Any]]:
         bus = await self._polacz_bus()
@@ -211,6 +214,9 @@ class Glosniki:
                 return self._wiersze((await self._obiekty(bus))[1])
             finally:
                 bus.disconnect()
+
+    def zajety(self) -> bool:
+        return self._blokada.locked()
 
     def _sprawdz_wolne(self) -> None:
         if self._blokada.locked():
@@ -245,6 +251,13 @@ class Glosniki:
                 bus.disconnect()
             return await self._ustaw_dzwiek(adres)
 
+    async def sledz(self, adres: str) -> str:
+        w = next((x for x in await self.lista() if x["adres"] == adres), None)
+        if not w:
+            raise BladAudio("Nie widzę już tego urządzenia. Otwórz w nim ustawienia Bluetooth i kliknij Szukaj.")
+        await self.sledzenie.dodaj(adres, w["nazwa"], w["typ"])
+        return f"Śledzę: {w['nazwa']}. Stan „w domu” pojawi się w ciągu minuty i możesz go przypisać do osoby."
+
     async def rozlacz(self, adres: str, usun: bool = False) -> str:
         self._sprawdz_wolne()
         async with self._blokada:
@@ -271,17 +284,23 @@ def _adres(w: Any) -> str:
     return w
 
 
-@websocket_api.websocket_command({vol.Required("type"): "bt_parowanie/audio", vol.Required("akcja"): vol.In(["lista", "szukaj", "polacz", "rozlacz", "usun"]), vol.Optional("adres"): _adres})
+@websocket_api.websocket_command({vol.Required("type"): "bt_parowanie/audio", vol.Required("akcja"): vol.In(["lista", "szukaj", "polacz", "rozlacz", "usun", "sledz", "niesledz"]), vol.Optional("adres"): _adres})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def _ws_audio(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     g: Glosniki = hass.data[f"{DOMAIN}_glosniki"]
     try:
         akcja, tekst = msg["akcja"], ""
-        if akcja in ("polacz", "rozlacz", "usun"):
+        if akcja not in ("lista", "szukaj"):
             if "adres" not in msg:
                 raise BladAudio("Brak adresu urządzenia.")
-            tekst = await g.polacz(msg["adres"]) if akcja == "polacz" else await g.rozlacz(msg["adres"], akcja == "usun")
+            if akcja == "sledz":
+                tekst = await g.sledz(msg["adres"])
+            elif akcja == "niesledz":
+                await g.sledzenie.usun(msg["adres"])
+                tekst = "Już nie śledzę tego urządzenia."
+            else:
+                tekst = await g.polacz(msg["adres"]) if akcja == "polacz" else await g.rozlacz(msg["adres"], akcja == "usun")
         connection.send_result(msg["id"], {"urzadzenia": await (g.szukaj() if akcja == "szukaj" else g.lista()), "tekst": tekst})
     except BladAudio as err:
         connection.send_error(msg["id"], "audio", str(err))
@@ -291,7 +310,7 @@ async def _ws_audio(hass: HomeAssistant, connection, msg: dict[str, Any]) -> Non
 
 
 @callback
-def async_setup(hass: HomeAssistant) -> None:
+def async_setup(hass: HomeAssistant, sledzenie: Sledzenie) -> None:
     if f"{DOMAIN}_glosniki" not in hass.data:
-        hass.data[f"{DOMAIN}_glosniki"] = Glosniki(hass)
+        hass.data[f"{DOMAIN}_glosniki"] = Glosniki(hass, sledzenie)
         websocket_api.async_register_command(hass, _ws_audio)

@@ -11,18 +11,29 @@ for n in ("homeassistant", "homeassistant.helpers", "paczka"): modul(n).__path__
 ws = modul("homeassistant.components.websocket_api", websocket_command=ident, require_admin=lambda f: f, async_response=lambda f: f, async_register_command=lambda *a: None)
 modul("homeassistant.components", websocket_api=ws); modul("homeassistant.core", HomeAssistant=object, callback=lambda f: f)
 modul("homeassistant.helpers.aiohttp_client", async_get_clientsession=None); modul("paczka.const", DOMAIN="bt_parowanie")
+modul("homeassistant.helpers.dispatcher", async_dispatcher_send=lambda *a: None)
+class Store:
+    def __init__(self, *a): pass
+    async def async_load(self): return None
+    async def async_save(self, d): pass
+modul("homeassistant.helpers.storage", Store=Store)
+class Rej:
+    def async_get_entity_id(self, *a): return None
+modul("homeassistant.helpers.entity_registry", async_get=lambda h: Rej()); sys.modules["homeassistant.helpers"].entity_registry = sys.modules["homeassistant.helpers.entity_registry"]
 class Variant:
     def __init__(self, s, v): self.value = v
 modul("dbus_fast", Variant=Variant, unpack_variants=lambda x: x)
-p = pathlib.Path(__file__).parents[1] / "custom_components/bt_parowanie/glosniki.py"
-sp = importlib.util.spec_from_file_location("paczka.glosniki", p); g = importlib.util.module_from_spec(sp); sp.loader.exec_module(g)
+def wczytaj(n):
+    sp = importlib.util.spec_from_file_location("paczka." + n, pathlib.Path(__file__).parents[1] / f"custom_components/bt_parowanie/{n}.py")
+    m = importlib.util.module_from_spec(sp); sys.modules["paczka." + n] = m; sp.loader.exec_module(m); return m
+sl = wczytaj("sledzenie"); g = wczytaj("glosniki")
 
 G, T = "AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02"
 class Bus:
     def disconnect(self): pass
 class Proba(g.Glosniki):
     def __init__(self, zerwij=0, vlc=True):
-        super().__init__(None); self.log = []; self.zerwij = zerwij; self.vlc = {"version": "1", "state": "started", "audio_output": None} if vlc else {}
+        super().__init__(None, sl.Sledzenie(None)); self.log = []; self.zerwij = zerwij; self.vlc = {"version": "1", "state": "started", "audio_output": None} if vlc else {}
         self.urz = {}; self.nowe = {G: {"Address": G, "Adapter": "/h", "Alias": "Głośnik", "Icon": "audio-headset", "RSSI": -50}, T: {"Address": T, "Adapter": "/h", "Alias": "Tel", "Icon": "phone", "Class": 0x5A020C, "RSSI": -60},
             "ble": {"Address": "ble", "Adapter": "/h", "Alias": "11-22", "RSSI": -40}}
     async def _polacz_bus(self): return Bus()
@@ -54,7 +65,13 @@ async def main():
     for a in (T, "AA:BB:CC:00:00:09"):
         try: await x.polacz(a); raise SystemExit("powinien być błąd")
         except g.BladAudio: pass
-    assert not x._blokada.locked()
+    assert not x.zajety()
+    await x.sledz(T); s = x.sledzenie; w = [d for d in await x.lista() if d["adres"] == T][0]; assert w["sledzone"] and w["w_domu"] is None and w["typ"] == "phone"
+    s.zapisz(T, True); assert s.stan[T]; [s.zapisz(T, False) for _ in range(3)]; s.zapisz(T, None); assert s.stan[T]; s.zapisz(T, False); assert s.stan[T] is False
+    s.zapisz(T, True); assert s.stan[T]; x._widziane.clear(); x.urz.pop(T, None); assert [d["nazwa"] for d in await x.lista() if d["sledzone"]] == ["Tel"]
+    await s.usun(T); assert T not in s.urz; s.zapisz(T, True); assert T not in s.stan
+    try: await x.sledz("AA:BB:CC:00:00:09"); raise SystemExit("powinien być błąd")
+    except g.BladAudio: pass
     assert "Gotowe" in await Proba(zerwij=1).polacz(G); assert "zainstaluj dodatek VLC" in await Proba(vlc=False).polacz(G)
     try: await Proba(zerwij=5).polacz(G); raise SystemExit("powinien być błąd")
     except g.BladAudio: pass

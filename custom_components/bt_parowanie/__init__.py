@@ -21,10 +21,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
 from . import glosniki
+from .sledzenie import Sledzenie
 from .const import DISCOVERY_SOURCES, DOMAIN, MANUFACTURERS, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.BUTTON, Platform.DEVICE_TRACKER, Platform.SENSOR, Platform.SWITCH]
 PAIRING_SECONDS = 120
 
 
@@ -281,7 +282,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator.gatt_names = (await coordinator.gatt_store.async_load()) or {}
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    sledzenie = hass.data.get(f"{DOMAIN}_sledzenie")
+    if sledzenie is None:
+        sledzenie = hass.data[f"{DOMAIN}_sledzenie"] = Sledzenie(hass)
+        await sledzenie.wczytaj()
+    glosniki.async_setup(hass, sledzenie)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_create_background_task(hass, sledzenie.petla(hass.data[f"{DOMAIN}_glosniki"].zajety), f"{DOMAIN}_obecnosc")
 
     async def _dodaj(call: ServiceCall) -> None:
         await async_add_flow(hass, call.data["flow_id"])
@@ -294,7 +301,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             pass
         await coordinator.async_request_refresh()
 
-    glosniki.async_setup(hass)
     await _async_register_panel(hass)
     hass.services.async_register(DOMAIN, "dodaj", _dodaj, schema=vol.Schema({vol.Required("flow_id"): str}))
     async def _sprawdz(call: ServiceCall) -> None:

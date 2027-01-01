@@ -94,15 +94,15 @@ class BtParowaniePanel extends HTMLElement {
   _audio() {
     const co = this._auCo, zajete = co ? "disabled" : "", L = this._au || [], q = this._q.toLowerCase();
     const w = L.filter(d => !q || (d.nazwa + d.adres).toLowerCase().includes(q));
-    const opis = { lista: "Wczytuję…", szukaj: "Szukam (ok. 15 s)…", polacz: "Łączę (do minuty)…", rozlacz: "Rozłączam…", usun: "Usuwam…" };
+    const opis = { lista: "Wczytuję…", szukaj: "Szukam (ok. 15 s)…", polacz: "Łączę (do minuty)…", rozlacz: "Rozłączam…", usun: "Usuwam…", sledz: "Dodaję…", niesledz: "Usuwam…" };
     const b = (a, t, d, kl = "") => `<button class="btn ${kl}" data-au="${a}" data-adr="${this._esc(d.adres)}" ${zajete}>${t}</button>`;
     return `<div class="bar"><button class="btn" data-au="szukaj" ${zajete}>🔍 Szukaj</button>
       <span class="sub" role="status">${co ? opis[co.akcja] : "Głośnik lub słuchawki włącz w trybie parowania i rozłącz z telefonem. Telefon widać, gdy ma otwarte ustawienia Bluetooth."}</span></div>
       ${this._auMsg ? `<div class="banner ${this._auMsg.ok ? "good" : "warn"}"><ha-icon icon="${this._auMsg.ok ? "mdi:check-circle" : "mdi:information"}"></ha-icon><div>${this._esc(this._auMsg.t)}</div></div>` : ""}
       ${w.length ? `<div class="card"><table><tr><th>Urządzenie</th><th class="hide-s">Adres</th><th class="hide-s">Sygnał</th><th>Stan</th><th></th></tr>
       ${w.map(d => `<tr><td><div class="nm">${this._esc(d.nazwa)}</div><div class="sub">${this._esc(d.rodzaj)}${d.wskazowka ? " · " + this._esc(d.wskazowka) : ""}</div></td><td class="mono hide-s">${this._esc(d.adres)}</td><td class="hide-s">${this._sig(d.rssi)}</td>
-      <td><span class="pill ${d.polaczone ? "ok" : ""}">${d.wskazowka ? "widoczny" : d.polaczone ? "połączony" : d.sparowane ? "sparowany" : "nowy"}</span></td>
-      <td><div class="akc">${d.wskazowka ? "" : d.polaczone ? b("rozlacz", "Rozłącz", d, "sec") : b("polacz", d.sparowane ? "Połącz" : "+ Dodaj", d)} ${d.sparowane && !d.wskazowka ? b("usun", "Usuń", d, "sec") : ""}</div></td></tr>`).join("")}</table></div>`
+      <td><span class="pill ${d.polaczone || d.w_domu ? "ok" : ""}">${d.sledzone ? (d.w_domu == null ? "sprawdzam…" : d.w_domu ? "w domu" : "poza domem") : d.wskazowka ? "widoczny" : d.polaczone ? "połączony" : d.sparowane ? "sparowany" : "nowy"}</span></td>
+      <td><div class="akc">${d.wskazowka ? (d.sledzone ? b("niesledz", "Nie śledź", d, "sec") : d.typ === "video-display" ? `<button class="btn" data-siec>Dodaj przez sieć</button>` : b("sledz", "+ Śledź", d)) : d.polaczone ? b("rozlacz", "Rozłącz", d, "sec") : b("polacz", d.sparowane ? "Połącz" : "+ Dodaj", d)} ${d.sparowane && !d.wskazowka ? b("usun", "Usuń", d, "sec") : ""}</div></td></tr>`).join("")}</table></div>`
       : `<div class="card empty"><ha-icon icon="mdi:speaker-bluetooth"></ha-icon>${co ? opis[co.akcja] : "Nic tu jeszcze nie ma. Kliknij <b>Szukaj</b>."}</div>`}`;
   }
 
@@ -179,6 +179,7 @@ class BtParowaniePanel extends HTMLElement {
     if (tb && ta && ta.offsetLeft + ta.offsetWidth > tb.offsetLeft + tb.clientWidth) tb.scrollLeft = ta.offsetLeft;
     sr.getElementById("pair").onclick = () => h.callService("switch", on ? "turn_off" : "turn_on", { entity_id: "switch.parowanie_tryb" });
     sr.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { this._tab = b.dataset.tab; this._render(); if (this._tab === "audio") this._audioWs("lista"); });
+    sr.querySelectorAll("[data-siec]").forEach(b => b.onclick = () => this._nav("/config/integrations/dashboard"));
     sr.querySelectorAll("[data-au]").forEach(b => b.onclick = () => {
       if (b.dataset.au === "usun" && !confirm("Usunąć parowanie z tym głośnikiem?")) return;
       this._audioWs(b.dataset.au, b.dataset.adr);
